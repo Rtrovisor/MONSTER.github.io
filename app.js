@@ -376,7 +376,6 @@
       pending.suggested = det.flavor.id;
       pending.flavorId = det.flavor.id;
       $('#detectTxt').textContent = `Parece ${det.flavor.name} · confianza ${det.conf}`;
-      vibrate(10);
     } else {
       $('#detectTxt').textContent = 'No lo tengo claro, elige tú';
     }
@@ -767,4 +766,47 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'count') renderCount(); });
 
   renderCount();
+
+  // ------------------------------------------------------------------ animación de entrada
+  // 1) splash: la lata se llena, aparece el rayo y la palabra VOLTIO
+  // 2) el splash se abre en círculo y la app entra en cascada (anillo, número, tarjetas, botones)
+  (function intro() {
+    const splash = $('#splash');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) { splash.remove(); document.body.classList.remove('booting'); return; }
+
+    const ring = $('#ringFill');
+    const target = ring.style.strokeDashoffset;
+    ring.style.transition = 'none';
+    ring.style.strokeDashoffset = RING_C;          // anillo vacío mientras está el splash
+
+    let done = false;
+    const reveal = () => {
+      if (done) return; done = true;
+      splash.classList.add('out');
+      document.body.classList.remove('booting');
+      document.body.classList.add('intro');
+      // anillo: se rellena hasta el valor real
+      requestAnimationFrame(() => {
+        ring.style.transition = 'stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1) .25s, stroke .3s';
+        ring.style.strokeDashoffset = target;
+      });
+      // número: cuenta desde 0
+      const el = $('#todayCount'), end = parseInt(el.textContent, 10) || 0;
+      if (end > 0) {
+        const t0 = performance.now() + 250, dur = 900;
+        el.textContent = '0';
+        const step = now => {
+          const k = Math.min(1, Math.max(0, (now - t0) / dur));
+          el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3)));
+          if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+      setTimeout(() => { splash.remove(); ring.style.transition = ''; }, 900);
+      setTimeout(() => document.body.classList.remove('intro'), 1800);
+    };
+    splash.addEventListener('click', reveal);        // tocar para saltar
+    setTimeout(reveal, 1600);
+  })();
 })();

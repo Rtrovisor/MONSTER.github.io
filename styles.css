@@ -296,3 +296,79 @@ main { padding: 0 18px calc(110px + var(--safe-b)); max-width: 560px; margin: 0 
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 @media (min-width: 700px) { body { font-size: 16px; } }
+
+/* ================= animación de entrada ================= */
+.splash {
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  background: radial-gradient(120% 80% at 50% 40%, #1d1429 0%, var(--bg) 60%);
+  clip-path: circle(150% at 50% 42%);
+  transition: clip-path .85s cubic-bezier(.7, 0, .2, 1), opacity .85s ease;
+}
+.splash.out { clip-path: circle(0% at 50% 42%); opacity: .6; pointer-events: none; }
+.splash-can {
+  position: relative; width: 78px; height: 132px; border-radius: 22px; overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .03);
+  animation: canIn .6s cubic-bezier(.3, 1.5, .5, 1) both;
+  box-shadow: 0 0 0 0 rgba(255, 61, 139, 0);
+}
+.splash-can::before { /* tapa */
+  content: ""; position: absolute; top: 6px; left: 50%; width: 46%; height: 5px; transform: translateX(-50%);
+  border-radius: 3px; background: rgba(255, 255, 255, .35); z-index: 2;
+}
+@keyframes canIn { from { transform: translateY(30px) scale(.6); opacity: 0; } }
+.splash-liquid {
+  position: absolute; left: -50%; right: -50%; bottom: 0; height: 0;
+  background: var(--plasma); animation: fill 1s cubic-bezier(.5, 0, .2, 1) .25s forwards;
+}
+.splash-liquid::before { /* ola en la superficie */
+  content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 28px;
+  background: radial-gradient(14px 10px at 25% 100%, #ff6a3d 98%, transparent 100%) 0 0 / 40px 28px repeat-x;
+  animation: wave .7s linear infinite;
+}
+@keyframes fill { to { height: 108%; } }
+@keyframes wave { to { background-position: 40px 0; } }
+.splash-bolt {
+  position: absolute; inset: 0; margin: auto; width: 44px; height: 44px; z-index: 3; fill: #0c0a12;
+  animation: boltIn .45s cubic-bezier(.3, 1.8, .5, 1) 1s both;
+}
+@keyframes boltIn { from { transform: scale(0) rotate(-30deg); opacity: 0; } }
+.splash-can { animation: canIn .6s cubic-bezier(.3, 1.5, .5, 1) both, glow 1.2s ease 1s both; }
+@keyframes glow { 50% { box-shadow: 0 0 60px 10px rgba(255, 61, 139, .55); } }
+.splash-word { display: flex; gap: .28em; font-family: var(--display); font-weight: 900; font-size: 30px; letter-spacing: .02em; }
+.splash-word span { display: inline-block; animation: letter .5s cubic-bezier(.2, .9, .2, 1) both; }
+.splash-word span:nth-child(1) { animation-delay: .55s; }
+.splash-word span:nth-child(2) { animation-delay: .61s; }
+.splash-word span:nth-child(3) { animation-delay: .67s; }
+.splash-word span:nth-child(4) { animation-delay: .73s; }
+.splash-word span:nth-child(5) { animation-delay: .79s; }
+.splash-word span:nth-child(6) { animation-delay: .85s; }
+@keyframes letter { from { transform: translateY(24px); opacity: 0; filter: blur(8px); } }
+.splash-tag { color: var(--mute); font-size: 12px; letter-spacing: .3em; text-transform: uppercase; animation: letter .6s ease 1.05s both; }
+
+/* la app entra en cascada al cerrarse el splash */
+body.intro .top { animation: dropIn .6s cubic-bezier(.2, .9, .2, 1) .15s both; }
+body.intro .hero { animation: heroIn .9s cubic-bezier(.2, 1.2, .3, 1) .2s both; }
+body.intro .hero-inner > * { animation: rise .6s cubic-bezier(.2, .9, .2, 1) both; }
+body.intro .hero-label { animation-delay: .35s !important; }
+body.intro .hero-num { animation-delay: .42s !important; }
+body.intro .hero-sub { animation-delay: .5s !important; }
+body.intro .mini { animation: popIn .55s cubic-bezier(.2, 1.3, .3, 1) both; }
+body.intro .mini:nth-child(1) { animation-delay: .45s; }
+body.intro .mini:nth-child(2) { animation-delay: .52s; }
+body.intro .mini:nth-child(3) { animation-delay: .59s; }
+body.intro #view-count .section-h { animation: rise .5s ease .6s both; }
+body.intro .chips .chip { animation: slideIn .5s cubic-bezier(.2, .9, .2, 1) both; }
+body.intro .chips .chip:nth-child(1) { animation-delay: .62s; }
+body.intro .chips .chip:nth-child(2) { animation-delay: .67s; }
+body.intro .chips .chip:nth-child(3) { animation-delay: .72s; }
+body.intro .chips .chip:nth-child(n+4) { animation-delay: .77s; }
+body.intro .btn-photo { animation: popIn .6s cubic-bezier(.2, 1.4, .3, 1) .72s both; }
+body.intro .btn-add { animation: popIn .6s cubic-bezier(.2, 1.4, .3, 1) .8s both, shimmer 6s ease infinite; }
+body.intro .log li, body.intro .empty { animation: rise .5s ease .9s both; }
+body.intro .tabs { animation: tabsIn .7s cubic-bezier(.2, 1.2, .3, 1) .55s both; }
+@keyframes dropIn { from { transform: translateY(-30px); opacity: 0; } }
+@keyframes heroIn { from { transform: scale(.55) rotate(-25deg); opacity: 0; } }
+@keyframes popIn { from { transform: scale(.7) translateY(16px); opacity: 0; } }
+@keyframes slideIn { from { transform: translateX(40px); opacity: 0; } }
+@keyframes tabsIn { from { transform: translate(-50%, 120%); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+body.booting .top, body.booting main, body.booting .tabs { visibility: hidden; }
