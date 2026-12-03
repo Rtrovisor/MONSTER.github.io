@@ -103,6 +103,12 @@ La web está bien, pero la quiero **más maximalista**: ahora es demasiado minim
 - **Métricas con más impacto**: KPIs como bloques de color grandes, el dato principal gigante, gráficas más gruesas y vistosas (pero legibles: ejes y etiquetas claros, tooltip al tocar, tabla accesible como ahora).
 - Mantén: buena legibilidad (contraste suficiente en textos), botones grandes y cómodos con el pulgar, `prefers-reduced-motion` respetado, todas las funciones actuales.
 
+**Dirección elegida: maximalismo street / grafiti.** Esa estética de lata energética callejera, pero **original**:
+- Tipografías de grafiti y calle (Google Fonts, por ejemplo: *Rubik Spray Paint*, *Rubik Wet Paint*, *Sedgwick Ave Display*, *Permanent Marker*, *Bangers*, *Anton*; elige 2-3 que combinen y comprueba que los números se leen bien).
+- Texturas de spray, chorretones (drips), salpicaduras, stencil, pósters pegados (wheatpaste), cinta americana, pegatinas despegándose, fondo de pared, hormigón o ladrillo sutil, tags garabateados de fondo y trazos de rotulador subrayando datos.
+- Colores saturados y ácidos en bloques, con contraste fuerte.
+- **Límite legal y de estilo**: nada de copiar la identidad de Monster ni de ninguna marca. Sin garras ni marcas de arañazo tipo logo, sin su tipografía, sin el combo negro + verde neón como identidad principal, sin sus lemas. Inspiración en la cultura del grafiti, no en una marca concreta.
+
 Antes de rediseñar todo, hazme **2 propuestas de dirección visual** en una frase cada una (paleta + tipografías + elementos clave). Puedes acompañarlas de una captura de prueba de la pantalla principal con cada una (Playwright con emulación de móvil). Luego aplica la que elija a **todas** las pantallas (Contar, Métricas, Galería, Ajustes, hoja de foto, visor, pantalla de arranque). Al terminar, mándame capturas de cada pantalla en móvil.
 
 ## Revisión general
