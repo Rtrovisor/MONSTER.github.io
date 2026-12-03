@@ -29,7 +29,7 @@
   };
   const DEFAULT_SETTINGS = {
     savePhotos: true, downloadPhotos: false, detect: true, quality: 'mid',
-    price: 1.65, ml: 500, limit: 400, haptics: true,
+    price: 2, ml: 500, limit: 400, haptics: true,
   };
 
   const state = load();
@@ -294,6 +294,15 @@
     return p;
   }
 
+  // Precio a 2 € (una vez por dispositivo): todas las latas guardadas y el precio por defecto.
+  // updated_at nuevo para que el cambio gane y llegue a los demás dispositivos.
+  if (!localStorage.getItem('voltio.mig.price2')) {
+    const viejas = state.entries.filter(e => e.price !== 2);
+    viejas.forEach(e => { e.price = 2; e.updated_at = Date.now(); });
+    if (state.settings.price === 1.65) state.settings.price = 2;
+    save(); markEntries(viejas); markSettings();
+    localStorage.setItem('voltio.mig.price2', '1');
+  }
   window.addEventListener('online', () => scheduleSync(300));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(300); });
   setInterval(() => { if (!document.hidden) scheduleSync(0); }, 60000);
@@ -426,7 +435,7 @@
     ul.innerHTML = todays.map(e => `
       <li data-id="${e.id}">
         <div class="thumb can" style="--c:${esc(e.color)}" data-photo="${e.photo || ''}"></div>
-        <div><div class="t">${esc(e.name)}</div><div class="d">${timeStr(e.ts)} · ${e.caf} mg${e.photo ? ' · 📷' : ''}</div></div>
+        <div><div class="t">${esc(e.name)}</div><div class="d">${timeStr(e.ts)} · ${e.caf} mg · <button class="price" aria-label="Cambiar precio">${eur(e.price)}</button>${e.photo ? ' · 📷' : ''}</div></div>
         <button class="x" aria-label="Borrar">×</button>
       </li>`).join('');
     $('#todayEmpty').hidden = todays.length > 0;
@@ -437,6 +446,13 @@
     });
   }
   $('#todayLog').addEventListener('click', async e => {
+    const pb = e.target.closest('.price');
+    if (pb) {
+      const en = state.entries.find(x => x.id === pb.closest('li').dataset.id); if (!en) return;
+      const v = askPrice(en.price); if (v === null) return;
+      en.price = v; save(); markEntries([en]); renderCount(); toast(`Precio: ${eur(v)}`);
+      return;
+    }
     const x = e.target.closest('.x'); if (!x) return;
     const li = x.closest('li');
     await removeEntry(li.dataset.id);
@@ -448,6 +464,15 @@
     if (!f) return toast('Añade un sabor en Ajustes');
     addEntries([makeEntry(f)]);
   });
+
+  // null si cancela o no es un número válido; acepta coma decimal
+  function askPrice(cur) {
+    const r = prompt('Precio de esta lata (€)', String(cur).replace('.', ','));
+    if (r === null) return null;
+    const v = Math.round(parseFloat(r.replace(',', '.')) * 100) / 100;
+    if (!(v >= 0 && v < 100)) { toast('Precio no válido'); return null; }
+    return v;
+  }
 
   function burst(color) {
     const b = $('#burst'); b.innerHTML = '';
@@ -491,7 +516,7 @@
       const [max, q] = QUALITY[state.settings.quality] || QUALITY.mid;
       const blob = await resize(img, max, q);
       const url = URL.createObjectURL(blob);
-      pending = { blob, url, flavorId: state.selected, suggested: null, qty: 1, id: 'p_' + uid(), recognized: false };
+      pending = { blob, url, flavorId: state.selected, suggested: null, qty: 1, price: +state.settings.price, id: 'p_' + uid(), recognized: false };
       openSheet();
       if (state.settings.detect) detectFlavor(img, pending);
     } catch (err) {
@@ -621,6 +646,7 @@
     $('#shotImg').src = pending.url;
     $('#detectBadge').hidden = true;
     $('#qtyVal').textContent = pending.qty;
+    $('#sheetPrice').textContent = eur(pending.price);
     const s = state.settings;
     $('#sheetSaveNote').textContent =
       s.savePhotos ? (s.downloadPhotos ? 'La foto se guardará en la app y te ofreceré guardarla en el móvil.' : 'La foto se guardará en la Galería de la app.')
@@ -644,6 +670,11 @@
     pending.flavorId = c.dataset.id; renderSheetChips(); vibrate(6);
   });
   $('#photoSheet').addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
+  $('#sheetPrice').addEventListener('click', () => {
+    if (!pending) return;
+    const v = askPrice(pending.price); if (v === null) return;
+    pending.price = v; $('#sheetPrice').textContent = eur(v);
+  });
   $('#qtyMinus').addEventListener('click', () => { if (pending && pending.qty > 1) $('#qtyVal').textContent = --pending.qty; });
   $('#qtyPlus').addEventListener('click', () => { if (pending && pending.qty < 24) $('#qtyVal').textContent = ++pending.qty; });
 
@@ -652,7 +683,7 @@
     const f = flavorById(pending.flavorId) || state.flavors[0];
     const { blob, qty, id: pid, recognized } = pending;
     const now = Date.now();
-    const list = Array.from({ length: qty }, (_, i) => makeEntry(f, now + i));
+    const list = Array.from({ length: qty }, (_, i) => ({ ...makeEntry(f, now + i), price: pending.price }));
     let stored = false;
     if (state.settings.savePhotos) {
       try {

@@ -375,3 +375,7 @@ body.intro .tabs { animation: tabsIn .7s cubic-bezier(.2, 1.2, .3, 1) .55s both;
 @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } }
 @keyframes tabsIn { from { transform: translate(-50%, 120%); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 body.booting .top, body.booting main, body.booting .tabs { visibility: hidden; }
+
+/* precio tocable (registro y hoja de foto) */
+.price { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dashed currentColor; padding: 0 1px; cursor: pointer; }
+.price.big { font-size: 16px; font-weight: 700; padding: 6px 2px; }
