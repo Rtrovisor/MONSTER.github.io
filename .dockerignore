@@ -1,0 +1,6 @@
+.git
+.env
+data
+models
+backups
+**/__pycache__

@@ -1,0 +1,23 @@
+services:
+  psst:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: psst:latest
+    container_name: psst
+    env_file: .env
+    # Solo en localhost: lo publica en la tailnet `tailscale serve --https=8443`.
+    ports:
+      - "127.0.0.1:8770:8000"
+    volumes:
+      - ./data:/data        # voltio.db + photos/ (lo que se copia en las copias de seguridad)
+      - ./models:/models    # pesos de CLIP (~600 MB), para no descargarlos en cada build
+    user: "1000:1000"
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 3
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
