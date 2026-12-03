@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>VOLTIO · contador de latas</title>
+  <meta name="description" content="Cuenta tus latas de energética, con foto, métricas y cafeína.">
+  <meta name="theme-color" content="#0c0a12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="VOLTIO">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800;900&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+    <span class="grain"></span>
+  </div>
+
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" class="brand-bolt" aria-hidden="true"><path d="M13.5 2 4 14h6.5L9 22l11-13h-7l.5-7Z"/></svg>
+      <span>VOLTIO</span>
+    </div>
+    <div class="top-date" id="topDate"></div>
+  </header>
+
+  <main id="app">
+    <!-- ============ CONTAR ============ -->
+    <section class="view active" id="view-count" data-view="count">
+      <div class="hero">
+        <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ff6a3d"/>
+              <stop offset=".5" stop-color="#ff3d8b"/>
+              <stop offset="1" stop-color="#8a5cff"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-track" cx="110" cy="110" r="96"/>
+          <circle class="ring-fill" id="ringFill" cx="110" cy="110" r="96"/>
+          <g id="ringTicks"></g>
+        </svg>
+        <div class="hero-inner">
+          <div class="hero-label">hoy</div>
+          <div class="hero-num" id="todayCount">0</div>
+          <div class="hero-sub" id="todaySub">0 mg cafeína</div>
+        </div>
+      </div>
+      <div class="limit-note" id="limitNote" hidden></div>
+
+      <div class="mini-stats">
+        <div class="mini"><span class="mini-v" id="miniWeek">0</span><span class="mini-l">semana</span></div>
+        <div class="mini"><span class="mini-v" id="miniStreak">0</span><span class="mini-l">racha días</span></div>
+        <div class="mini"><span class="mini-v" id="miniTotal">0</span><span class="mini-l">total</span></div>
+      </div>
+
+      <div class="section-h"><span>Sabor</span><button class="link" data-goto="settings" data-scroll="flavorsCard">editar</button></div>
+      <div class="chips" id="flavorChips" role="radiogroup" aria-label="Sabor"></div>
+
+      <div class="actions">
+        <button class="btn-photo" id="btnPhoto" aria-label="Contar con foto">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l1.6 2.2H20a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.2a2 2 0 0 1 2-2h3.4L9 4Z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span>Foto</span>
+        </button>
+        <button class="btn-add" id="btnAdd" aria-label="Sumar una lata">
+          <span class="btn-add-plus">+1</span>
+          <span class="btn-add-sub" id="btnAddSub">Original</span>
+          <span class="burst" id="burst"></span>
+        </button>
+      </div>
+
+      <div class="section-h"><span>Registro de hoy</span><span class="muted" id="todayMoney"></span></div>
+      <ul class="log" id="todayLog"></ul>
+      <p class="empty" id="todayEmpty">Nada todavía. El día es largo.</p>
+    </section>
+
+    <!-- ============ MÉTRICAS ============ -->
+    <section class="view" id="view-stats" data-view="stats">
+      <h1 class="view-title">Métricas</h1>
+      <div class="seg" id="rangeSeg" role="tablist">
+        <button data-range="7" class="on">7 días</button>
+        <button data-range="30">30 días</button>
+        <button data-range="90">90 días</button>
+        <button data-range="all">Todo</button>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="card">
+        <div class="card-h"><span>Latas por día</span><span class="muted" id="daysCaption"></span></div>
+        <div class="chart" id="chartDays"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>¿A qué hora caen?</span><span class="muted" id="hourCaption"></span></div>
+        <div class="chart" id="chartHours"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>Día de la semana</span><span class="muted" id="wdCaption"></span></div>
+        <div class="chart" id="chartWeekday"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>Sabores</span><span class="muted" id="flavorCaption"></span></div>
+        <div id="flavorBars" class="fbars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>Tabla por día</span></div>
+        <details class="table-wrap">
+          <summary>Ver datos</summary>
+          <table class="tbl" id="dayTable"></table>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ GALERÍA ============ -->
+    <section class="view" id="view-gallery" data-view="gallery">
+      <h1 class="view-title">Galería</h1>
+      <p class="muted small" id="galleryInfo"></p>
+      <div class="gallery" id="gallery"></div>
+      <p class="empty" id="galleryEmpty">Aún no hay fotos. Cuenta una lata con el botón <b>Foto</b>.</p>
+    </section>
+
+    <!-- ============ AJUSTES ============ -->
+    <section class="view" id="view-settings" data-view="settings">
+      <h1 class="view-title">Ajustes</h1>
+
+      <div class="card">
+        <div class="card-h"><span>Fotos</span></div>
+        <label class="row">
+          <div><div class="row-t">Guardar fotos en la app</div><div class="row-d">Se quedan en tu móvil (almacenamiento del navegador) y salen en la Galería.</div></div>
+          <input type="checkbox" class="tgl" id="setSavePhotos">
+        </label>
+        <label class="row">
+          <div><div class="row-t">Guardar copia en el dispositivo</div><div class="row-d">Al contar con foto, te ofrece guardarla en tu galería / descargas.</div></div>
+          <input type="checkbox" class="tgl" id="setDownload">
+        </label>
+        <label class="row">
+          <div><div class="row-t">Detectar sabor por color</div><div class="row-d">Analiza el color de la lata y te sugiere el sabor.</div></div>
+          <input type="checkbox" class="tgl" id="setDetect">
+        </label>
+        <label class="row">
+          <div><div class="row-t">Calidad de foto</div><div class="row-d">Más calidad = más espacio.</div></div>
+          <select id="setQuality" class="sel">
+            <option value="low">Ligera</option>
+            <option value="mid">Normal</option>
+            <option value="high">Alta</option>
+          </select>
+        </label>
+        <div class="row">
+          <div><div class="row-t">Espacio usado</div><div class="row-d" id="storageInfo">—</div></div>
+          <button class="btn-ghost danger" id="btnClearPhotos">Borrar fotos</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>Tu lata</span></div>
+        <label class="row">
+          <div><div class="row-t">Precio por lata</div><div class="row-d">Para calcular lo que llevas gastado.</div></div>
+          <div class="unit"><input type="number" inputmode="decimal" step="0.05" min="0" id="setPrice" class="num"><span>€</span></div>
+        </label>
+        <label class="row">
+          <div><div class="row-t">Tamaño</div><div class="row-d">Mililitros por lata.</div></div>
+          <select id="setMl" class="sel">
+            <option value="250">250 ml</option>
+            <option value="355">355 ml</option>
+            <option value="473">473 ml</option>
+            <option value="500">500 ml</option>
+            <option value="553">553 ml</option>
+            <option value="710">710 ml</option>
+          </select>
+        </label>
+        <label class="row">
+          <div><div class="row-t">Límite de cafeína diario</div><div class="row-d">400 mg es la referencia para adultos sanos (EFSA).</div></div>
+          <div class="unit"><input type="number" inputmode="numeric" step="10" min="50" id="setLimit" class="num"><span>mg</span></div>
+        </label>
+        <label class="row">
+          <div><div class="row-t">Vibración</div><div class="row-d">Pequeño toque al contar.</div></div>
+          <input type="checkbox" class="tgl" id="setHaptics">
+        </label>
+      </div>
+
+      <div class="card" id="flavorsCard">
+        <div class="card-h"><span>Sabores</span><span class="muted small">valores por 100 ml, aprox.</span></div>
+        <ul class="flist" id="flavorList"></ul>
+        <form class="fadd" id="flavorForm">
+          <input type="color" id="fColor" value="#ff6a3d" aria-label="Color">
+          <input type="text" id="fName" placeholder="Nuevo sabor" maxlength="28" required>
+          <input type="number" id="fCaf" placeholder="mg caf" step="1" min="0" value="32" aria-label="Cafeína por 100 ml">
+          <input type="number" id="fSug" placeholder="g azúc" step="0.1" min="0" value="0" aria-label="Azúcar por 100 ml">
+          <button class="btn-mini" type="submit">Añadir</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>Datos</span></div>
+        <div class="btn-row">
+          <button class="btn-ghost" id="btnExport">Exportar copia</button>
+          <label class="btn-ghost">Importar<input type="file" accept="application/json" id="importFile" hidden></label>
+        </div>
+        <button class="btn-ghost danger full" id="btnReset">Borrar todo el historial</button>
+      </div>
+
+      <div class="card install" id="installCard">
+        <div class="card-h"><span>Instalar como app</span></div>
+        <p class="small muted" id="installText">Android/Chrome: menú ⋮ → «Instalar aplicación». iPhone/Safari: Compartir → «Añadir a pantalla de inicio».</p>
+        <button class="btn-mini" id="btnInstall" hidden>Instalar ahora</button>
+      </div>
+      <p class="foot">VOLTIO · tus datos no salen de tu móvil · proyecto personal, sin relación con ninguna marca</p>
+    </section>
+  </main>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="count" class="on"><svg viewBox="0 0 24 24"><path d="M13.5 2 4 14h6.5L9 22l11-13h-7l.5-7Z"/></svg><span>Contar</span></button>
+    <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Métricas</span></button>
+    <button data-tab="gallery"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span>Galería</span></button>
+    <button data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Ajustes</span></button>
+  </nav>
+
+  <!-- Hoja de foto -->
+  <div class="sheet-wrap" id="photoSheet" hidden>
+    <div class="sheet-bg" data-close></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-grip"></div>
+      <h2 id="sheetTitle">Contar con foto</h2>
+      <div class="shot">
+        <img id="shotImg" alt="Foto de la lata">
+        <div class="scan" id="scanLine"></div>
+        <div class="detect" id="detectBadge" hidden><span class="detect-sw" id="detectSw"></span><span id="detectTxt"></span></div>
+      </div>
+      <div class="chips wrap" id="sheetChips" role="radiogroup" aria-label="Sabor de la foto"></div>
+      <div class="qty">
+        <span>Latas en la foto</span>
+        <div class="stepper">
+          <button id="qtyMinus" aria-label="Menos">−</button>
+          <output id="qtyVal">1</output>
+          <button id="qtyPlus" aria-label="Más">+</button>
+        </div>
+      </div>
+      <p class="small muted" id="sheetSaveNote"></p>
+      <div class="btn-row">
+        <button class="btn-ghost" data-close>Cancelar</button>
+        <button class="btn-main" id="btnConfirmPhoto">Contar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visor de foto -->
+  <div class="viewer" id="viewer" hidden>
+    <img id="viewerImg" alt="">
+    <div class="viewer-bar">
+      <div><div id="viewerTitle"></div><div class="small muted" id="viewerDate"></div></div>
+      <div class="btn-row">
+        <button class="btn-ghost" id="viewerSave">Guardar</button>
+        <button class="btn-ghost danger" id="viewerDel">Borrar</button>
+        <button class="btn-ghost" id="viewerClose">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" accept="image/*" capture="environment" id="camInput" hidden>
+  <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastTxt"></span><button id="toastBtn" hidden>Deshacer</button></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
