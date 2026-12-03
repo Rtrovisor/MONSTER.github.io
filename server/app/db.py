@@ -89,6 +89,10 @@ def init(default_flavors):
                      json.dumps(f["prompts"], ensure_ascii=False), i, 1, t),
                 )
             c.execute("COMMIT")
+        # Las descripciones de CLIP de los sabores por defecto vienen siempre de sabores.py
+        # (la app no deja editarlas): así un cambio en el código llega también a una base ya creada.
+        for f in default_flavors:
+            c.execute("UPDATE flavors SET prompt=? WHERE id=?", (json.dumps(f["prompts"], ensure_ascii=False), f["id"]))
 
 
 def rows(sql, args=()):

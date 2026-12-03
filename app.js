@@ -16,16 +16,17 @@
     { id: 'pipeline', name: 'Pipeline Punch',  color: '#f0708a', caf: 32, sug: 11,  kcal: 47 },
     { id: 'ultra-violet', name: 'Ultra Violet', color: '#6a4bc4', caf: 32, sug: 0,  kcal: 2 },
     { id: 'ultra-blue', name: 'Ultra Blue',    color: '#4f9fe0', caf: 32, sug: 0,   kcal: 2 },
-    { id: 'ultra-red', name: 'Ultra Red',      color: '#e0303f', caf: 32, sug: 0,   kcal: 2 },
-    { id: 'ultra-gold', name: 'Ultra Gold',    color: '#d2a64a', caf: 32, sug: 0,   kcal: 2 },
+    { id: 'ultra-red', name: 'Ultra Red',      color: '#da3a44', caf: 32, sug: 0,   kcal: 2 },
+    { id: 'ultra-gold', name: 'Ultra Gold',    color: '#f0c450', caf: 32, sug: 0,   kcal: 2 },
     { id: 'khaotic', name: 'Khaotic',          color: '#f08a2c', caf: 32, sug: 11,  kcal: 47 },
-    { id: 'zero', name: 'Zero Sugar',          color: '#202124', caf: 32, sug: 0,   kcal: 2 },
+    { id: 'zero', name: 'Zero',                color: '#16222e', caf: 32, sug: 0,   kcal: 2 },
   ];
-  // Colores por defecto de la versión anterior: si siguen sin tocar, se cambian por los reales
+  // Colores por defecto de versiones anteriores: si siguen sin tocar, se cambian por los reales.
+  // Zero: es la Absolutely Zero española (negra con la M azul); Ultra Gold: la Golden Pineapple (dorado pálido).
   const OLD_DEFAULT_COLORS = {
-    original: '#46c43c', 'ultra-white': '#e8edf2', 'ultra-paradise': '#a6e36b', 'mango-loco': '#ffb21f',
-    pipeline: '#ff5fa2', 'ultra-violet': '#8b5cf6', 'ultra-blue': '#4fb3ff', 'ultra-red': '#ff4d5e',
-    'ultra-gold': '#d9a63a', khaotic: '#ff7a1a', zero: '#2a2a2e',
+    original: ['#46c43c'], 'ultra-white': ['#e8edf2'], 'ultra-paradise': ['#a6e36b'], 'mango-loco': ['#ffb21f'],
+    pipeline: ['#ff5fa2'], 'ultra-violet': ['#8b5cf6'], 'ultra-blue': ['#4fb3ff'], 'ultra-red': ['#ff4d5e', '#e0303f', '#d22b3c'],
+    'ultra-gold': ['#d9a63a', '#d2a64a', '#d6a531'], khaotic: ['#ff7a1a'], zero: ['#2a2a2e', '#202124'],
   };
   const DEFAULT_SETTINGS = {
     savePhotos: true, downloadPhotos: false, detect: true, quality: 'mid',
@@ -55,10 +56,10 @@
     const now = Date.now();
     const real = id => DEFAULT_FLAVORS.find(d => d.id === id)?.color;
     for (const f of state.flavors) {
-      if (OLD_DEFAULT_COLORS[f.id] && (f.color || '').toLowerCase() === OLD_DEFAULT_COLORS[f.id]) { f.color = real(f.id); f.updated_at = now; changed = true; }
+      if (OLD_DEFAULT_COLORS[f.id]?.includes((f.color || '').toLowerCase())) { f.color = real(f.id); f.updated_at = now; changed = true; }
     }
     for (const e of state.entries) {
-      if (OLD_DEFAULT_COLORS[e.flavor] && (e.color || '').toLowerCase() === OLD_DEFAULT_COLORS[e.flavor]) { e.color = real(e.flavor); e.updated_at = now; changed = true; }
+      if (OLD_DEFAULT_COLORS[e.flavor]?.includes((e.color || '').toLowerCase())) { e.color = real(e.flavor); e.updated_at = now; changed = true; }
     }
     if (changed) save();
   })();

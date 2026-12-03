@@ -3,6 +3,9 @@
 `color` es el color dominante del cuerpo de la lata (lo usa la app para el punto del sabor y
 para la detección por color cuando no hay servidor). `prompts` describe lo que se ve en la foto:
 color de fondo, color del logo y textos visibles. Valores nutricionales por 100 ml (versión UE).
+Descripciones y colores de las latas que se venden en España (fichas de Alcampo, Mercadona y Eroski,
+y Open Food Facts solo con productos vendidos en España; revisión del 03-12-2026). La «Zero» es la
+Absolutely Zero (negra con la M azul), no la Zero Sugar verde, que se parece mucho a la Original.
 """
 
 DEFAULT_FLAVORS = [
@@ -11,25 +14,25 @@ DEFAULT_FLAVORS = [
         "the classic green Monster Energy drink in a black can",
         "a black energy drink can with green claw marks and the words Monster Energy",
     ]},
-    {"id": "zero", "name": "Zero Sugar", "color": "#202124", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
-        "a black Monster Energy Zero Sugar can with a green claw logo",
-        "a black Monster can with a green claw and the words zero sugar on top",
-        "a black and green energy drink can labelled zero sugar",
+    {"id": "zero", "name": "Zero", "color": "#16222e", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
+        "a black Monster Energy Absolutely Zero can with a light blue claw M logo",
+        "a black energy drink can with a sky blue claw M and a light blue band reading absolutely zero",
+        "a black Monster can with a blue claw M, Absolutely Zero",
     ]},
     {"id": "ultra-white", "name": "Ultra White", "color": "#e9eaec", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
-        "a white Monster Energy Ultra can with a grey claw logo",
-        "a silver white Monster Zero Ultra energy drink can",
-        "a white energy drink can with a dark grey claw M and the word ultra",
+        "a white Monster Energy Ultra can with a silver grey claw M logo",
+        "a white energy drink can with a grey claw M, light blue energy text and the word ultra",
+        "a pearl white Monster Ultra can, zero azucar",
     ]},
     {"id": "ultra-paradise", "name": "Ultra Paradise", "color": "#8cc63f", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
-        "a lime green Monster Ultra Paradise can with a white silver claw logo",
-        "a bright green Monster Energy Ultra can",
+        "a lime green Monster Energy Ultra Paradise can with a silver claw M logo",
+        "a bright green Monster Ultra can with a white silver claw",
         "a light green energy drink can with a silver claw M, kiwi lime flavor",
     ]},
     {"id": "mango-loco", "name": "Mango Loco", "color": "#3fb7e0", "caf": 32, "sug": 12, "kcal": 50, "prompts": [
-        "a light blue Monster Mango Loco can with an orange claw logo",
-        "a turquoise Juiced Monster can with an orange claw and colorful skulls",
-        "a sky blue energy drink can with an orange claw M and the words Mango Loco",
+        "a sky blue Juiced Monster Mango Loco can with an orange claw M logo",
+        "a light blue energy drink can with an orange claw and colorful day of the dead skulls",
+        "a turquoise blue can with orange claw marks and the words Juiced Mango Loco",
     ]},
     {"id": "pipeline", "name": "Pipeline Punch", "color": "#f0708a", "caf": 32, "sug": 11, "kcal": 47, "prompts": [
         "a pink Monster Pipeline Punch can with a dark claw logo",
@@ -41,10 +44,10 @@ DEFAULT_FLAVORS = [
         "an orange Juiced Monster can with a teal claw M",
         "a bright orange energy drink can with turquoise graffiti lettering",
     ]},
-    {"id": "ultra-gold", "name": "Ultra Gold", "color": "#d2a64a", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
-        "a shiny gold Monster Energy Ultra Gold can with a white claw logo",
-        "a metallic golden energy drink can with a white claw M",
-        "a gold Monster Ultra can, pineapple flavor",
+    {"id": "ultra-gold", "name": "Ultra Gold", "color": "#f0c450", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
+        "a pale golden yellow Monster Energy Ultra Golden Pineapple can with a white claw M logo",
+        "a light gold energy drink can with a white claw M, pineapple flavor",
+        "a yellow gold Monster Ultra can",
     ]},
     {"id": "ultra-violet", "name": "Ultra Violet", "color": "#6a4bc4", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
         "a purple Monster Energy Ultra Violet can with a silver claw",
@@ -56,10 +59,10 @@ DEFAULT_FLAVORS = [
         "a light blue energy drink can with a white claw M",
         "a medium blue Monster Ultra can",
     ]},
-    {"id": "ultra-red", "name": "Ultra Red", "color": "#e0303f", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
-        "a red Monster Energy Ultra Red can with a silver claw",
-        "a bright red energy drink can with a white claw M",
-        "a red Monster Ultra can",
+    {"id": "ultra-red", "name": "Ultra Red", "color": "#da3a44", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
+        "a red Monster Energy Ultra Red can with a silver claw M logo",
+        "a bright red energy drink can with a white silver claw M and the words ultra red",
+        "a red Monster Ultra can, zero azucar",
     ]},
 ]
 
