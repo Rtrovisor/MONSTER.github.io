@@ -509,13 +509,13 @@
         const fd = new FormData();
         fd.append('file', p.blob, 'lata.jpg');
         fd.append('photo_id', p.id);
-        const r = await api('recognize', { method: 'POST', body: fd, timeout: 4000 });
+        const r = await api('recognize', { method: 'POST', body: fd, timeout: 6000 });
         let f = flavorById(r.results[0]?.flavor);
         if (f) {
           p.recognized = true;
           let alt = flavorById(r.twin) || (r.confidence !== 'alta' ? flavorById(r.results[1]?.flavor) : null);
-          // gemelas (Original/Zero): si la última que contaste es una de las dos, propone esa
-          if (r.twin && alt && state.selected === alt.id) [f, alt] = [alt, f];
+          // gemelas (Original/Zero): si el OCR no decidió y la última que contaste es una de las dos, propone esa
+          if (r.twin && alt && !r.ocr && state.selected === alt.id) [f, alt] = [alt, f];
           det = { flavor: f, conf: r.confidence, color: f.color, source: 'servidor', alt };
         }
       } catch (e) { /* sin conexión, lento o sin modelo: color */ }

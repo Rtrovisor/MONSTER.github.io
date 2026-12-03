@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 from pydantic import BaseModel
 
-from . import db
+from . import db, ocr
 from .clip import MODEL_ID, Reconocedor
 from .sabores import DEFAULT_FLAVORS, TWINS, prompts_for
 
@@ -57,6 +57,8 @@ def _load_clip():
             rec.flavor_vector(f["prompts"])
         rec.ready = True
         log.info("Vectores de sabores listos en %d ms", (time.time() - t) * 1000)
+    if os.environ.get("PSST_OCR", "1") == "1":
+        ocr.load()
 
 
 def auth(authorization: str = Header(default="")):
@@ -289,20 +291,54 @@ def _need_clip():
 
 
 @app.post("/api/recognize", dependencies=[Depends(auth)])
-async def recognize(file: UploadFile = File(...), photo_id: str = Form(None)):
-    _need_clip()
-    data = await file.read()
+def recognize(file: UploadFile = File(...), photo_id: str = Form(None)):
+    _need_clip()  # síncrono: FastAPI lo ejecuta en un hilo y el OCR no bloquea las demás peticiones
+    data = file.file.read()
     _validate_jpeg(data)
     fl = _flavors()
     if len(fl) < 1:
         raise HTTPException(409, "No hay sabores")
     out = rec.recognize(data, fl, _examples(), TWINS)
     vec = out.pop("vec")
+    _desempatar(out, data)
     if photo_id:
         rec.remember(check_id(photo_id), vec)
     out["photo_id"] = photo_id
     log.info("reconocer: %s (%s, brecha %.2f) en %d ms", out["results"][0]["flavor"], out["confidence"], out["gap"], out["ms"])
     return out
+
+
+def _desempatar(out, data):
+    """Original/Zero: CLIP no las distingue; el OCR busca «ZERO» en la lata."""
+    res = out["results"]
+    pair = next((g for g in TWINS if res[0]["flavor"] in g), None)
+    if not pair or not ocr.ready():
+        return
+    ids = [r["flavor"] for r in res]
+    if not all(g in ids for g in pair):
+        return
+    try:
+        sabor, txt, ms = ocr.zero_u_original(data)
+    except Exception:
+        log.exception("OCR falló")
+        return
+    out["ocr"] = {"flavor": sabor, "text": txt, "ms": ms}
+    if sabor is None:  # no lee nada: la que más has contado de las dos en 4 semanas
+        desde = int(time.time() * 1000) - 28 * 86400 * 1000
+        q = ",".join("?" * len(pair))
+        n = dict(db.conn().execute(f"SELECT flavor, COUNT(*) FROM entries WHERE deleted=0 AND ts>=? "
+                                   f"AND flavor IN ({q}) GROUP BY flavor", (desde, *pair)).fetchall())
+        if n:
+            sabor = max(pair, key=lambda g: n.get(g, 0))
+            out["ocr"]["recent"] = n
+    if sabor:
+        otro = next(g for g in pair if g != sabor)
+        a, b = res.pop(ids.index(sabor)), next(r for r in res if r["flavor"] == otro)
+        res.remove(b)
+        res[:0] = [a, b]
+        out["twin"] = otro
+        out["confidence"] = "media" if out["ocr"]["flavor"] else "baja"
+    out["ms"] += ms
 
 
 class ConfirmIn(BaseModel):

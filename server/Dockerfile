@@ -11,6 +11,9 @@ RUN pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.py
 WORKDIR /app
 COPY server/requirements.txt .
 RUN pip install -r requirements.txt
+# OCR (Original/Zero). Sin --no-deps arrastraría opencv-python, que pide librerías gráficas (libxcb)
+RUN pip install onnxruntime==1.32.0 opencv-python-headless==5.1.0.95 pyclipper==1.4.0 shapely==2.2.0 six==1.17.0 \
+ && pip install --no-deps rapidocr-onnxruntime==1.4.4
 
 COPY server/app ./app
 COPY index.html styles.css app.js sw.js manifest.webmanifest ./web/
