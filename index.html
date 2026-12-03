@@ -3,72 +3,68 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>VOLTIO · contador de latas</title>
+  <title>PSST · contador de latas</title>
   <meta name="description" content="Cuenta tus latas de energética, con foto, métricas y cafeína.">
-  <meta name="theme-color" content="#0c0a12">
+  <meta name="theme-color" content="#b3ada4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="VOLTIO">
+  <meta name="apple-mobile-web-app-title" content="PSST">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800;900&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Permanent+Marker&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="booting">
+  <!-- filtros de spray (los usan el arranque y los palotes) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="spray" filterUnits="userSpaceOnUse" x="-30" y="-30" width="200" height="220">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="3.2" result="o"/>
+      <feComponentTransfer in="o" result="o2"><feFuncA type="linear" slope=".35"/></feComponentTransfer>
+      <feMerge><feMergeNode in="o2"/><feMergeNode in="d"/></feMerge>
+    </filter>
+  </svg>
+
   <div class="splash" id="splash" aria-hidden="true">
-    <div class="splash-can">
-      <span class="splash-liquid"></span>
-      <svg viewBox="0 0 24 24" class="splash-bolt"><path d="M13.5 2 4 14h6.5L9 22l11-13h-7l.5-7Z"/></svg>
+    <div class="splash-word">
+      <span class="sl" style="--i:0"><span class="sl-in">P</span><i class="puff"></i></span><span class="sl" style="--i:1"><span class="sl-in">S</span><i class="puff"></i></span><span class="sl" style="--i:2"><span class="sl-in">S</span><i class="puff"></i></span><span class="sl" style="--i:3"><span class="sl-in">T</span><i class="puff"></i></span>
+      <span class="splash-drips"><i style="--x:9%;--h:46px;--d:.62s"></i><i style="--x:37%;--h:22px;--d:.74s"></i><i style="--x:58%;--h:64px;--d:.8s"></i><i style="--x:86%;--h:30px;--d:.9s"></i></span>
     </div>
-    <div class="splash-word"><span>V</span><span>O</span><span>L</span><span>T</span><span>I</span><span>O</span></div>
-    <div class="splash-tag">cuenta cada lata</div>
-  </div>
-  <div class="bg" aria-hidden="true">
-    <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
-    <span class="grain"></span>
+    <div class="splash-psst">psst…</div>
+    <div class="splash-tag">la pared del recuento</div>
   </div>
 
   <header class="top">
-    <div class="brand">
-      <svg viewBox="0 0 24 24" class="brand-bolt" aria-hidden="true"><path d="M13.5 2 4 14h6.5L9 22l11-13h-7l.5-7Z"/></svg>
-      <span>VOLTIO</span>
-    </div>
-    <div class="top-date" id="topDate"></div>
+    <div class="brand" aria-label="PSST"><span class="brand-word">PSST</span><span class="brand-puff" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div class="top-date tape" id="topDate"></div>
   </header>
 
   <main id="app">
     <!-- ============ CONTAR ============ -->
     <section class="view active" id="view-count" data-view="count">
-      <div class="hero">
-        <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
-          <defs>
-            <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#ff6a3d"/>
-              <stop offset=".5" stop-color="#ff3d8b"/>
-              <stop offset="1" stop-color="#8a5cff"/>
-            </linearGradient>
-          </defs>
-          <circle class="ring-track" cx="110" cy="110" r="96"/>
-          <circle class="ring-fill" id="ringFill" cx="110" cy="110" r="96"/>
-          <g id="ringTicks"></g>
-        </svg>
-        <div class="hero-inner">
-          <div class="hero-label">hoy</div>
-          <div class="hero-num" id="todayCount">0</div>
-          <div class="hero-sub" id="todaySub">0 mg cafeína</div>
+      <div class="hero" id="hero">
+        <div class="hero-vert" aria-hidden="true">hoy · latas</div>
+        <div class="hero-num-wrap">
+          <span class="hero-note" id="heroNote" aria-hidden="true">el muro está limpio</span>
+          <div class="hero-num" id="todayCount" data-n="0" aria-label="Latas hoy">0</div>
         </div>
+        <div class="tally-box"><div class="tally" id="tally" aria-hidden="true"></div></div>
+        <span class="psst-pop" id="psstPop" aria-hidden="true">psst</span>
+        <div class="stamp" id="stamp" aria-hidden="true" hidden><span>récord</span><small id="stampSub"></small></div>
+      </div>
+
+      <div class="caf">
+        <div class="caf-v"><span id="cafVal">0 mg</span>
+          <span class="caf-ul" aria-hidden="true"><i class="caf-track"></i><i class="caf-fill" id="cafFill"></i></span>
+        </div>
+        <div class="caf-sub" id="todaySub">de 400 mg de cafeína</div>
       </div>
       <div class="limit-note" id="limitNote" hidden></div>
-
-      <div class="mini-stats">
-        <div class="mini"><span class="mini-v" id="miniWeek">0</span><span class="mini-l">semana</span></div>
-        <div class="mini"><span class="mini-v" id="miniStreak">0</span><span class="mini-l">racha días</span></div>
-        <div class="mini"><span class="mini-v" id="miniTotal">0</span><span class="mini-l">total</span></div>
-      </div>
 
       <div class="section-h"><span>Sabor</span><button class="link" data-goto="settings" data-scroll="flavorsCard">editar</button></div>
       <div class="chips" id="flavorChips" role="radiogroup" aria-label="Sabor"></div>
@@ -81,13 +77,23 @@
         <button class="btn-add" id="btnAdd" aria-label="Sumar una lata">
           <span class="btn-add-plus">+1</span>
           <span class="btn-add-sub" id="btnAddSub">Original</span>
+          <span class="btn-add-splat" aria-hidden="true"></span>
+          <span class="btn-add-drips" aria-hidden="true"><i style="--x:14%;--h:16px;--t:7s;--d:0s"></i><i style="--x:41%;--h:26px;--t:9s;--d:2.3s"></i><i style="--x:63%;--h:12px;--t:6s;--d:4.1s"></i><i style="--x:84%;--h:22px;--t:8s;--d:1.2s"></i></span>
           <span class="burst" id="burst"></span>
         </button>
       </div>
 
-      <div class="section-h"><span>Registro de hoy</span><span class="muted" id="todayMoney"></span></div>
-      <ul class="log" id="todayLog"></ul>
-      <p class="empty" id="todayEmpty">Nada todavía. El día es largo.</p>
+      <div class="mini-stats">
+        <div class="mini"><div class="paper"><span class="mini-v" id="miniWeek">0</span><span class="mini-l">semana</span></div></div>
+        <div class="mini"><div class="paper"><span class="mini-v" id="miniStreak">0</span><span class="mini-l">racha · días</span></div></div>
+        <div class="mini"><div class="paper"><span class="mini-v" id="miniTotal">0</span><span class="mini-l">total</span></div></div>
+      </div>
+
+      <div class="log-sheet">
+        <div class="section-h"><span>Registro de hoy</span><span class="log-money" id="todayMoney"></span></div>
+        <ul class="log" id="todayLog"></ul>
+        <p class="empty" id="todayEmpty">Pared limpia. El día es largo.</p>
+      </div>
     </section>
 
     <!-- ============ MÉTRICAS ============ -->
@@ -215,7 +221,7 @@
           <div class="unit"><input type="number" inputmode="numeric" step="10" min="50" id="setLimit" class="num"><span>mg</span></div>
         </label>
         <label class="row">
-          <div><div class="row-t">Vibración</div><div class="row-d">Pequeño toque al contar.</div></div>
+          <div><div class="row-t">Vibración y sonido</div><div class="row-d">Toque y un «psst» corto al contar. En iPhone solo suena (Safari no deja vibrar).</div></div>
           <input type="checkbox" class="tgl" id="setHaptics">
         </label>
       </div>
@@ -246,11 +252,11 @@
         <p class="small muted" id="installText">Android/Chrome: menú ⋮ → «Instalar aplicación». iPhone/Safari: Compartir → «Añadir a pantalla de inicio».</p>
         <button class="btn-mini" id="btnInstall" hidden>Instalar ahora</button>
       </div>
-      <p class="foot">VOLTIO · tus datos no salen de tu móvil · proyecto personal, sin relación con ninguna marca</p>
+      <p class="foot">PSST · tus datos no salen de tu móvil · proyecto personal, sin relación con ninguna marca</p>
     </section>
   </main>
 
-  <nav class="tabs" id="tabs">
+  <nav class="tabs" id="tabs" style="--i:0"><span class="tabs-ink" aria-hidden="true"></span>
     <button data-tab="count" class="on"><svg viewBox="0 0 24 24"><path d="M13.5 2 4 14h6.5L9 22l11-13h-7l.5-7Z"/></svg><span>Contar</span></button>
     <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Métricas</span></button>
     <button data-tab="gallery"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span>Galería</span></button>
