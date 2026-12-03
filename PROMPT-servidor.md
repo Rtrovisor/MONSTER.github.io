@@ -109,6 +109,8 @@ La web está bien, pero la quiero **más maximalista**: ahora es demasiado minim
 - Colores saturados y ácidos en bloques, con contraste fuerte.
 - **Límite legal y de estilo**: nada de copiar la identidad de Monster ni de ninguna marca. Sin garras ni marcas de arañazo tipo logo, sin su tipografía, sin el combo negro + verde neón como identidad principal, sin sus lemas. Inspiración en la cultura del grafiti, no en una marca concreta.
 
+**Importante: originalidad y criterio, no un catálogo.** Todo lo de arriba es inspiración, **no una lista que haya que meter entera**. No quiero un collage de tópicos callejeros con spray, drips y pegatinas por todas partes. Quiero que **aportes tu propia idea**: un concepto visual con personalidad propia que se reconozca a la primera, elementos que no sean los típicos del género y algún detalle inesperado que sea la firma de la app. Usa pocos recursos y bien elegidos, con jerarquía clara. Lo importante (el número de hoy y el botón de +1) tiene que destacar por encima de la decoración. Si algo no aporta, fuera. En cada propuesta dime cuál es la idea central y qué la hace distinta.
+
 Antes de rediseñar todo, hazme **2 propuestas de dirección visual** en una frase cada una (paleta + tipografías + elementos clave). Puedes acompañarlas de una captura de prueba de la pantalla principal con cada una (Playwright con emulación de móvil). Luego aplica la que elija a **todas** las pantallas (Contar, Métricas, Galería, Ajustes, hoja de foto, visor, pantalla de arranque). Al terminar, mándame capturas de cada pantalla en móvil.
 
 ## Revisión general
