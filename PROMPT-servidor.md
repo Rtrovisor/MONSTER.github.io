@@ -21,7 +21,7 @@ El problema: la detección por color falla entre latas parecidas (Original y Zer
 
 ## Objetivo
 
-Montar VOLTIO **en este servidor**, accesible **solo por mi tailnet de Tailscale** con HTTPS, con:
+Montar la app **en este servidor**, accesible **solo por mi tailnet de Tailscale** con HTTPS, con:
 
 1. **Backend** con SQLite y fotos en disco (historial sincronizado, sin límite de espacio, copias de seguridad).
 2. **Reconocimiento de la lata con CLIP** en CPU (zero-shot desde el primer día + aprendizaje con las fotos que yo confirme).
@@ -81,6 +81,41 @@ Montar VOLTIO **en este servidor**, accesible **solo por mi tailnet de Tailscale
   - La galería carga las fotos del servidor.
 - Si **no** hay servidor configurado, la app se comporta exactamente igual que ahora. La versión de GitHub Pages no se puede romper.
 - Sube la versión de caché del `sw.js` y que el service worker **no** cachee las llamadas a `/api/`.
+
+## Nombre nuevo (antes de rediseñar)
+
+"VOLTIO" no me acaba de convencer. Propónme **6-8 nombres** originales, cortos y con gancho (que no sean nombres ni marcas de bebidas reales), cada uno con una frase de por qué encaja y una idea de logo. **Espera a que elija** antes de aplicarlo.
+
+Cuando elija:
+- Cámbialo en todas partes: `<title>`, cabecera, pantalla de arranque, `manifest.webmanifest` (`name`, `short_name`), iconos (regenéralos con el logo nuevo, en PNG 192/512/maskable/apple-touch y SVG), textos de la app, README y nombres de archivos exportados.
+- **No pierdas datos**: la app guarda en `localStorage['voltio.v1']` y en IndexedDB `voltio-photos`. Si cambias esas claves, haz una migración que lea las antiguas y las pase a las nuevas. Lo más seguro es dejar las claves internas como están.
+- Sube la versión de caché del `sw.js`.
+- Ojo: si en algún momento hay que renombrar el repo, avísame tú; no lo hagas.
+
+## Rediseño: más maximalista
+
+La web está bien, pero la quiero **más maximalista**: ahora es demasiado minimalista (fondo oscuro, tarjetas de cristal, poco elemento gráfico). Quiero que tenga mucha más personalidad y energía, sin perder usabilidad en el móvil. Ideas por las que tirar (elige y combina con criterio, que quede cohesionado y no un batiburrillo):
+
+- **Tipografía protagonista**: números y titulares enormes, mezcla de 2-3 tipografías con carácter (display condensada, otra ancha o pesada, una mono para datos), texto rotado o en vertical en los bordes, contorno (`-webkit-text-stroke`) combinado con relleno.
+- **Más color y capas**: paleta más amplia y saturada, colores en bloques sólidos además de degradados, patrones (rayas, puntos, cuadrículas, ruido, halftone), formas grandes de fondo que se solapen, sombras duras desplazadas tipo neobrutalista y bordes gruesos.
+- **Elementos gráficos**: pegatinas y sellos rotados ("+1", "RÉCORD", "RACHA 🔥"), cintas de texto en movimiento (marquee) con datos ("640 MG HOY · 4 LATAS · RACHA 4 DÍAS…"), iconos y formas decorativas, la lata dibujada a lo grande en la pantalla principal llenándose según las latas o la cafeína.
+- **Movimiento**: más microanimaciones al contar (explosión más grande, sacudida, número que "rebota"), transiciones entre pestañas con más carácter, y una pantalla de arranque acorde al nuevo estilo.
+- **Métricas con más impacto**: KPIs como bloques de color grandes, el dato principal gigante, gráficas más gruesas y vistosas (pero legibles: ejes y etiquetas claros, tooltip al tocar, tabla accesible como ahora).
+- Mantén: buena legibilidad (contraste suficiente en textos), botones grandes y cómodos con el pulgar, `prefers-reduced-motion` respetado, todas las funciones actuales.
+
+Antes de rediseñar todo, hazme **2 propuestas de dirección visual** en una frase cada una (paleta + tipografías + elementos clave). Puedes acompañarlas de una captura de prueba de la pantalla principal con cada una (Playwright con emulación de móvil). Luego aplica la que elija a **todas** las pantallas (Contar, Métricas, Galería, Ajustes, hoja de foto, visor, pantalla de arranque). Al terminar, mándame capturas de cada pantalla en móvil.
+
+## Revisión general
+
+Revisa también todo lo que hay en el repo con ojo crítico (código, textos, valores por defecto de los sabores, accesibilidad, rendimiento en móvil) y dime qué mejorarías. Arregla los fallos claros; las mejoras de gusto o grandes, pregúntamelas antes.
+
+## Orden de trabajo
+
+1. Paso 0 (revisar el servidor) → resumen.
+2. Propuestas de nombre y de dirección visual → espero mi elección.
+3. Backend + reconocimiento + sincronización.
+4. Nombre nuevo + rediseño maximalista del frontend (sobre la versión ya conectada al servidor).
+5. Copias de seguridad, pruebas, capturas e informe final.
 
 ## Copias de seguridad
 
