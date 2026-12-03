@@ -143,6 +143,28 @@
     <section class="view" id="view-settings" data-view="settings">
       <h1 class="view-title">Ajustes</h1>
 
+      <div class="card" id="serverCard">
+        <div class="card-h"><span>Servidor</span><span class="muted small" id="srvBadge">solo en este móvil</span></div>
+        <p class="small muted">Con servidor, tus latas y fotos se guardan también allí, se sincronizan entre dispositivos y el reconocimiento de la lata es mucho mejor. Sin conexión sigue funcionando y sube lo pendiente al volver.</p>
+        <label class="row col">
+          <div class="row-t">Dirección</div>
+          <input type="url" id="srvUrl" class="txt" placeholder="https://… (vacío = solo en este móvil)" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+        </label>
+        <button class="link small" type="button" id="srvUseHere" hidden>Usar esta misma dirección</button>
+        <label class="row col">
+          <div class="row-t">Token</div>
+          <input type="password" id="srvToken" class="txt" placeholder="El de PSST_TOKEN en el .env del servidor" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </label>
+        <div class="btn-row">
+          <button class="btn-mini" type="button" id="srvTest">Probar conexión</button>
+          <button class="btn-ghost" type="button" id="srvSyncNow">Sincronizar ahora</button>
+        </div>
+        <div class="row">
+          <div><div class="row-t">Estado</div><div class="row-d" id="srvStatus" aria-live="polite">—</div></div>
+        </div>
+        <button class="btn-ghost full" type="button" id="srvUpload">Subir mis datos locales al servidor</button>
+      </div>
+
       <div class="card">
         <div class="card-h"><span>Fotos</span></div>
         <label class="row">

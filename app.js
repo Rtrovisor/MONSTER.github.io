@@ -7,19 +7,26 @@
   // ------------------------------------------------------------------ datos base
   const LS_KEY = 'voltio.v1';
   // caf = mg cafeína / 100 ml · sug = g azúcar / 100 ml · kcal / 100 ml (valores aproximados, editables)
+  // Colores reales del cuerpo de la lata (los mismos que usa el servidor en server/app/sabores.py)
   const DEFAULT_FLAVORS = [
-    { id: 'original', name: 'Original',        color: '#46c43c', caf: 32, sug: 11,  kcal: 47 },
-    { id: 'ultra-white', name: 'Ultra White',  color: '#e8edf2', caf: 32, sug: 0,   kcal: 2 },
-    { id: 'ultra-paradise', name: 'Ultra Paradise', color: '#a6e36b', caf: 32, sug: 0, kcal: 2 },
-    { id: 'mango-loco', name: 'Mango Loco',    color: '#ffb21f', caf: 32, sug: 12,  kcal: 50 },
-    { id: 'pipeline', name: 'Pipeline Punch',  color: '#ff5fa2', caf: 32, sug: 11,  kcal: 47 },
-    { id: 'ultra-violet', name: 'Ultra Violet', color: '#8b5cf6', caf: 32, sug: 0,  kcal: 2 },
-    { id: 'ultra-blue', name: 'Ultra Blue',    color: '#4fb3ff', caf: 32, sug: 0,   kcal: 2 },
-    { id: 'ultra-red', name: 'Ultra Red',      color: '#ff4d5e', caf: 32, sug: 0,   kcal: 2 },
-    { id: 'ultra-gold', name: 'Ultra Gold',    color: '#d9a63a', caf: 32, sug: 0,   kcal: 2 },
-    { id: 'khaotic', name: 'Khaotic',          color: '#ff7a1a', caf: 32, sug: 11,  kcal: 47 },
-    { id: 'zero', name: 'Zero Sugar',          color: '#2a2a2e', caf: 32, sug: 0,   kcal: 2 },
+    { id: 'original', name: 'Original',        color: '#1b1d1c', caf: 32, sug: 11,  kcal: 47 },
+    { id: 'ultra-white', name: 'Ultra White',  color: '#e9eaec', caf: 32, sug: 0,   kcal: 2 },
+    { id: 'ultra-paradise', name: 'Ultra Paradise', color: '#8cc63f', caf: 32, sug: 0, kcal: 2 },
+    { id: 'mango-loco', name: 'Mango Loco',    color: '#3fb7e0', caf: 32, sug: 12,  kcal: 50 },
+    { id: 'pipeline', name: 'Pipeline Punch',  color: '#f0708a', caf: 32, sug: 11,  kcal: 47 },
+    { id: 'ultra-violet', name: 'Ultra Violet', color: '#6a4bc4', caf: 32, sug: 0,  kcal: 2 },
+    { id: 'ultra-blue', name: 'Ultra Blue',    color: '#4f9fe0', caf: 32, sug: 0,   kcal: 2 },
+    { id: 'ultra-red', name: 'Ultra Red',      color: '#e0303f', caf: 32, sug: 0,   kcal: 2 },
+    { id: 'ultra-gold', name: 'Ultra Gold',    color: '#d2a64a', caf: 32, sug: 0,   kcal: 2 },
+    { id: 'khaotic', name: 'Khaotic',          color: '#f08a2c', caf: 32, sug: 11,  kcal: 47 },
+    { id: 'zero', name: 'Zero Sugar',          color: '#202124', caf: 32, sug: 0,   kcal: 2 },
   ];
+  // Colores por defecto de la versión anterior: si siguen sin tocar, se cambian por los reales
+  const OLD_DEFAULT_COLORS = {
+    original: '#46c43c', 'ultra-white': '#e8edf2', 'ultra-paradise': '#a6e36b', 'mango-loco': '#ffb21f',
+    pipeline: '#ff5fa2', 'ultra-violet': '#8b5cf6', 'ultra-blue': '#4fb3ff', 'ultra-red': '#ff4d5e',
+    'ultra-gold': '#d9a63a', khaotic: '#ff7a1a', zero: '#2a2a2e',
+  };
   const DEFAULT_SETTINGS = {
     savePhotos: true, downloadPhotos: false, detect: true, quality: 'mid',
     price: 1.65, ml: 500, limit: 400, haptics: true,
@@ -41,6 +48,20 @@
     return { entries: [], flavors: DEFAULT_FLAVORS.slice(), settings: { ...DEFAULT_SETTINGS }, selected: 'original' };
   }
   function save() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+
+  // Colores reales: cambia los que siguen con el valor por defecto antiguo (sabores y latas ya contadas)
+  (function migrateColors() {
+    let changed = false;
+    const now = Date.now();
+    const real = id => DEFAULT_FLAVORS.find(d => d.id === id)?.color;
+    for (const f of state.flavors) {
+      if (OLD_DEFAULT_COLORS[f.id] && (f.color || '').toLowerCase() === OLD_DEFAULT_COLORS[f.id]) { f.color = real(f.id); f.updated_at = now; changed = true; }
+    }
+    for (const e of state.entries) {
+      if (OLD_DEFAULT_COLORS[e.flavor] && (e.color || '').toLowerCase() === OLD_DEFAULT_COLORS[e.flavor]) { e.color = real(e.flavor); e.updated_at = now; changed = true; }
+    }
+    if (changed) save();
+  })();
 
   // ------------------------------------------------------------------ IndexedDB (fotos)
   const db = (() => {
@@ -87,6 +108,196 @@
   const flavorById = id => state.flavors.find(f => f.id === id);
   const vibrate = ms => { if (state.settings.haptics && navigator.vibrate) navigator.vibrate(ms); };
 
+  // ------------------------------------------------------------------ SERVIDOR (opcional)
+  // Sin URL configurada todo funciona como siempre, solo en el móvil. Con servidor:
+  // los cambios se guardan primero en local y se apuntan en una cola (outbox) que se sube
+  // cuando hay conexión. Cada cambio lleva updated_at: si dos móviles tocan lo mismo, gana el último.
+  const SYNC_KEY = 'voltio.sync';
+  const SYNCED_SETTINGS = ['price', 'ml', 'limit'];
+  const srv = (() => {
+    let s;
+    try { s = JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch { s = {}; }
+    s = { url: '', token: '', since: 0, lastOk: 0, lastErr: '', settingsTs: {}, ...s };
+    s.outbox = { entries: {}, flavors: {}, settings: {}, photos: [], photoDel: [], confirms: [], ...(s.outbox || {}) };
+    return s;
+  })();
+  const saveSrv = () => localStorage.setItem(SYNC_KEY, JSON.stringify(srv));
+  const hasServer = () => !!(srv.url && srv.token);
+  const apiURL = p => srv.url.replace(/\/+$/, '') + '/api/' + p;
+
+  async function api(path, { method = 'GET', body, timeout = 15000, raw = false } = {}) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const headers = { Authorization: 'Bearer ' + srv.token };
+      if (body && !(body instanceof FormData)) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
+      const r = await fetch(apiURL(path), { method, body, headers, signal: ctl.signal, cache: 'no-store' });
+      if (!r.ok) { const e = new Error(r.status === 401 ? 'Token incorrecto' : `Error ${r.status}`); e.status = r.status; throw e; }
+      return raw ? r : r.json();
+    } finally { clearTimeout(t); }
+  }
+
+  // --- marcar cambios para subir
+  const outboxCount = () => {
+    const o = srv.outbox;
+    return Object.keys(o.entries).length + Object.keys(o.flavors).length + Object.keys(o.settings).length + o.photos.length + o.photoDel.length + o.confirms.length;
+  };
+  const toServerEntry = e => ({ ...e, photo_id: e.photo || null, deleted: e.deleted ? 1 : 0 });
+  function markEntries(list) {
+    if (!hasServer()) return;
+    const now = Date.now();
+    for (const e of list) { e.updated_at = Math.max(now, (e.updated_at || 0) + 1); srv.outbox.entries[e.id] = toServerEntry(e); }
+    saveSrv(); scheduleSync();
+  }
+  function markEntryDeleted(e) {
+    if (!hasServer()) return;
+    srv.outbox.entries[e.id] = { ...toServerEntry(e), deleted: 1, updated_at: Math.max(Date.now(), (e.updated_at || 0) + 1) };
+    saveSrv(); scheduleSync();
+  }
+  function markFlavor(f, deleted = false) {
+    if (!hasServer()) return;
+    f.updated_at = Math.max(Date.now(), (f.updated_at || 0) + 1);
+    srv.outbox.flavors[f.id] = { ...f, pos: state.flavors.indexOf(f), deleted: deleted ? 1 : 0 };
+    saveSrv(); scheduleSync();
+  }
+  function markSettings() {
+    if (!hasServer()) return;
+    const now = Date.now();
+    for (const k of SYNCED_SETTINGS) {
+      srv.outbox.settings[k] = { value: state.settings[k], updated_at: now };
+      srv.settingsTs[k] = now;
+    }
+    saveSrv(); scheduleSync();
+  }
+  function queuePhoto(id) {
+    if (!hasServer() || srv.outbox.photos.includes(id)) return;
+    srv.outbox.photos.push(id); saveSrv(); scheduleSync();
+  }
+  function queuePhotoDelete(id) {
+    if (!hasServer()) return;
+    srv.outbox.photos = srv.outbox.photos.filter(x => x !== id);
+    if (!srv.outbox.photoDel.includes(id)) srv.outbox.photoDel.push(id);
+    saveSrv(); scheduleSync();
+  }
+
+  // --- subir y bajar
+  let syncT = null, syncing = null;
+  function scheduleSync(ms = 1200) { if (!hasServer()) return; clearTimeout(syncT); syncT = setTimeout(syncNow, ms); }
+
+  async function syncNow() {
+    if (!hasServer()) return false;
+    if (syncing) return syncing;
+    syncing = (async () => {
+      try {
+        const o = srv.outbox;
+        // 1) fotos (antes que los datos que las nombran y que los «aprende de esta foto»)
+        for (const id of [...o.photos]) {
+          const blob = await db.get(id).catch(() => null);
+          if (blob) {
+            const fd = new FormData(); fd.append('file', blob, id + '.jpg'); fd.append('id', id);
+            await api('photos', { method: 'POST', body: fd, timeout: 60000 });
+          }
+          o.photos = o.photos.filter(x => x !== id); saveSrv();
+        }
+        for (const id of [...o.photoDel]) {
+          await api('photos/' + encodeURIComponent(id), { method: 'DELETE' }).catch(e => { if (e.status !== 404) throw e; });
+          o.photoDel = o.photoDel.filter(x => x !== id); saveSrv();
+        }
+        // 2) datos
+        const sent = { entries: { ...o.entries }, flavors: { ...o.flavors }, settings: { ...o.settings } };
+        if (Object.keys(sent.entries).length + Object.keys(sent.flavors).length + Object.keys(sent.settings).length) {
+          await api('sync', { method: 'POST', body: { entries: Object.values(sent.entries), flavors: Object.values(sent.flavors), settings: sent.settings }, timeout: 30000 });
+          // quita de la cola solo lo enviado que no ha vuelto a cambiar mientras tanto
+          for (const k of ['entries', 'flavors', 'settings'])
+            for (const [id, v] of Object.entries(sent[k])) if (o[k][id] === v) delete o[k][id];
+          saveSrv();
+        }
+        // 3) lo que el servidor aprende de las fotos confirmadas
+        for (const c of [...o.confirms]) {
+          await api('recognize/confirm', { method: 'POST', body: c }).catch(e => { if (e.status !== 404) throw e; });
+          o.confirms = o.confirms.filter(x => x !== c); saveSrv();
+        }
+        // 4) bajar cambios de otros dispositivos
+        const d = await api('sync?since=' + (srv.since || 0), { timeout: 30000 });
+        if (mergeRemote(d)) { save(); rerender(); }
+        srv.since = d.now; srv.lastOk = Date.now(); srv.lastErr = ''; saveSrv();
+        return true;
+      } catch (e) {
+        srv.lastErr = e.name === 'AbortError' ? 'sin respuesta' : (!e.status ? 'sin red' : e.message); saveSrv();
+        return false;
+      } finally {
+        syncing = null;
+        if (current === 'settings') renderServerStatus();
+      }
+    })();
+    return syncing;
+  }
+
+  function mergeRemote(d) {
+    let changed = false;
+    const pend = srv.outbox;
+    for (const r of d.entries || []) {
+      if (pend.entries[r.id]) continue;                // tengo un cambio local sin subir: gana al subirlo
+      const i = state.entries.findIndex(e => e.id === r.id);
+      const local = i >= 0 ? state.entries[i] : null;
+      if (local && (local.updated_at || 0) >= r.updated_at) continue;
+      if (r.deleted) { if (local) { state.entries.splice(i, 1); changed = true; } continue; }
+      const e = { id: r.id, ts: r.ts, ml: r.ml, price: r.price, flavor: r.flavor, name: r.name, color: r.color,
+                  caf: r.caf, sug: r.sug, kcal: r.kcal, photo: r.photo_id || null, updated_at: r.updated_at };
+      if (local) state.entries[i] = e; else state.entries.push(e);
+      changed = true;
+    }
+    for (const r of d.flavors || []) {
+      if (pend.flavors[r.id]) continue;
+      const i = state.flavors.findIndex(f => f.id === r.id);
+      const local = i >= 0 ? state.flavors[i] : null;
+      if (local && (local.updated_at || 0) >= r.updated_at) continue;
+      if (r.deleted) { if (local && state.flavors.length > 1) { state.flavors.splice(i, 1); changed = true; } continue; }
+      const f = { id: r.id, name: r.name, color: r.color, caf: r.caf, sug: r.sug, kcal: r.kcal, updated_at: r.updated_at };
+      if (local) state.flavors[i] = f; else state.flavors.push(f);
+      changed = true;
+    }
+    for (const [k, v] of Object.entries(d.settings || {})) {
+      if (!SYNCED_SETTINGS.includes(k) || pend.settings[k] || (srv.settingsTs[k] || 0) >= v.updated_at) continue;
+      state.settings[k] = v.value; srv.settingsTs[k] = v.updated_at; changed = true;
+    }
+    return changed;
+  }
+  function rerender() {
+    if (current === 'count') renderCount();
+    else if (current === 'stats') renderStats();
+    else if (current === 'gallery') renderGallery();
+    else if (current === 'settings') renderSettings();
+  }
+
+  // Sube todo lo local (latas, sabores, ajustes y fotos). Los id son únicos: no se duplica nada.
+  async function uploadLocal() {
+    const now = Date.now();
+    for (const e of state.entries) { if (!e.updated_at) e.updated_at = e.ts || now; srv.outbox.entries[e.id] = toServerEntry(e); }
+    state.flavors.forEach((f, i) => { if (!f.updated_at) f.updated_at = now; srv.outbox.flavors[f.id] = { ...f, pos: i, deleted: 0 }; });
+    for (const k of SYNCED_SETTINGS) { srv.outbox.settings[k] = { value: state.settings[k], updated_at: now }; srv.settingsTs[k] = now; }
+    const keys = await db.keys().catch(() => []);
+    for (const k of keys) if (!srv.outbox.photos.includes(k)) srv.outbox.photos.push(k);
+    save(); saveSrv();
+    return syncNow();
+  }
+
+  // Foto desde el servidor (miniatura o completa) cuando no está en este móvil
+  const remoteBlobs = new Map();
+  async function remotePhoto(id, w = 0) {
+    if (!hasServer()) return null;
+    const key = id + ':' + w;
+    if (remoteBlobs.has(key)) return remoteBlobs.get(key);
+    const p = api('photos/' + encodeURIComponent(id) + (w ? '?w=' + w : ''), { raw: true, timeout: 20000 })
+      .then(r => r.blob()).catch(() => { remoteBlobs.delete(key); return null; });
+    remoteBlobs.set(key, p);
+    return p;
+  }
+
+  window.addEventListener('online', () => scheduleSync(300));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(300); });
+  setInterval(() => { if (!document.hidden) scheduleSync(0); }, 60000);
+
   // ------------------------------------------------------------------ alta / baja
   function makeEntry(flavor, ts = Date.now()) {
     const ml = +state.settings.ml;
@@ -96,13 +307,14 @@
       caf: Math.round(flavor.caf * ml / 100),
       sug: +(flavor.sug * ml / 100).toFixed(1),
       kcal: Math.round((flavor.kcal ?? (flavor.sug * 4)) * ml / 100),
-      photo: null,
+      photo: null, updated_at: ts,
     };
   }
   let lastAdded = [];
   function addEntries(list) {
     state.entries.push(...list);
     save();
+    markEntries(list);
     lastAdded = list;
     renderCount(true);
     burst(list[0].color);
@@ -114,7 +326,8 @@
     if (i < 0) return;
     const [e] = state.entries.splice(i, 1);
     save();
-    if (e.photo && !state.entries.some(x => x.photo === e.photo)) await db.del(e.photo).catch(() => {});
+    markEntryDeleted(e);
+    if (e.photo && !state.entries.some(x => x.photo === e.photo)) { await db.del(e.photo).catch(() => {}); queuePhotoDelete(e.photo); }
   }
 
   // ------------------------------------------------------------------ navegación
@@ -172,7 +385,7 @@
   const thumbURLs = new Map();
   async function thumbURL(photoId) {
     if (thumbURLs.has(photoId)) return thumbURLs.get(photoId);
-    const blob = await db.get(photoId).catch(() => null);
+    const blob = (await db.get(photoId).catch(() => null)) || (await remotePhoto(photoId, 256));
     if (!blob) return null;
     const u = URL.createObjectURL(blob);
     thumbURLs.set(photoId, u);
@@ -278,17 +491,39 @@
       const [max, q] = QUALITY[state.settings.quality] || QUALITY.mid;
       const blob = await resize(img, max, q);
       const url = URL.createObjectURL(blob);
-      pending = { blob, url, flavorId: state.selected, suggested: null, qty: 1 };
+      pending = { blob, url, flavorId: state.selected, suggested: null, qty: 1, id: 'p_' + uid(), recognized: false };
       openSheet();
-      if (state.settings.detect) {
-        const det = detectColor(img);
-        setTimeout(() => showDetection(det), 900);
-      }
+      if (state.settings.detect) detectFlavor(img, pending);
     } catch (err) {
       console.error(err);
       toast('No pude leer la foto');
     }
   });
+
+  // Con servidor: CLIP reconoce la lata. Si falla o tarda más de 4 s, detección por color como siempre.
+  async function detectFlavor(img, p) {
+    const t0 = performance.now();
+    let det = null;
+    if (hasServer() && navigator.onLine !== false) {
+      try {
+        const fd = new FormData();
+        fd.append('file', p.blob, 'lata.jpg');
+        fd.append('photo_id', p.id);
+        const r = await api('recognize', { method: 'POST', body: fd, timeout: 4000 });
+        let f = flavorById(r.results[0]?.flavor);
+        if (f) {
+          p.recognized = true;
+          let alt = flavorById(r.twin) || (r.confidence !== 'alta' ? flavorById(r.results[1]?.flavor) : null);
+          // gemelas (Original/Zero): si la última que contaste es una de las dos, propone esa
+          if (r.twin && alt && state.selected === alt.id) [f, alt] = [alt, f];
+          det = { flavor: f, conf: r.confidence, color: f.color, source: 'servidor', alt };
+        }
+      } catch (e) { /* sin conexión, lento o sin modelo: color */ }
+    }
+    if (!det) det = { ...detectColor(img), source: 'color' };
+    // deja ver un momento la animación de escaneo
+    setTimeout(() => { if (pending === p) showDetection(det); }, Math.max(0, 900 - (performance.now() - t0)));
+  }
 
   function loadImage(file) {
     return new Promise((res, rej) => {
@@ -375,7 +610,7 @@
     if (det.flavor) {
       pending.suggested = det.flavor.id;
       pending.flavorId = det.flavor.id;
-      $('#detectTxt').textContent = `Parece ${det.flavor.name} · confianza ${det.conf}`;
+      $('#detectTxt').textContent = `Parece ${det.flavor.name} · confianza ${det.conf}` + (det.alt ? ` (¿o ${det.alt.name}?)` : '') + (det.source === 'color' && hasServer() ? ' · por color' : '');
     } else {
       $('#detectTxt').textContent = 'No lo tengo claro, elige tú';
     }
@@ -415,18 +650,24 @@
   $('#btnConfirmPhoto').addEventListener('click', async () => {
     if (!pending) return;
     const f = flavorById(pending.flavorId) || state.flavors[0];
-    const { blob, qty } = pending;
+    const { blob, qty, id: pid, recognized } = pending;
     const now = Date.now();
     const list = Array.from({ length: qty }, (_, i) => makeEntry(f, now + i));
+    let stored = false;
     if (state.settings.savePhotos) {
-      const pid = 'p_' + uid();
       try {
         await db.put(pid, blob);
         list.forEach(e => (e.photo = pid));
+        stored = true;
+        queuePhoto(pid);
       } catch (err) {
         console.error(err);
         toast('No hay espacio para la foto, se cuenta igual');
       }
+    }
+    // el servidor aprende de esta foto (si la ha visto al reconocer o si se va a subir)
+    if (hasServer() && (recognized || stored)) {
+      srv.outbox.confirms.push({ photo_id: pid, flavor: f.id }); saveSrv();
     }
     if (state.settings.downloadPhotos) await exportPhoto(blob, `voltio-${dayKey(now)}-${timeStr(now).replace(':', '')}.jpg`);
     state.selected = f.id;
@@ -622,23 +863,28 @@
     g.innerHTML = '';
     $('#galleryEmpty').hidden = withPhoto.length > 0;
     $('#galleryInfo').textContent = withPhoto.length ? `${withPhoto.length} foto${withPhoto.length > 1 ? 's' : ''}${state.settings.savePhotos ? '' : ' · guardado desactivado en Ajustes'}` : '';
+    const token = (renderGallery.token = (renderGallery.token || 0) + 1);
     for (const e of withPhoto) {
-      const blob = await db.get(e.photo).catch(() => null);
-      if (!blob) continue;
-      const u = URL.createObjectURL(blob); galleryURLs.push(u);
       const b = document.createElement('button');
       b.style.setProperty('--c', e.color);
       b.dataset.photo = e.photo;
-      b.innerHTML = `<img src="${u}" alt="${esc(e.name)}" loading="lazy"><span class="g-dot"></span><span class="g-date">${new Date(e.ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span>`;
+      b.innerHTML = `<img alt="${esc(e.name)}"><span class="g-dot"></span><span class="g-date">${new Date(e.ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span>`;
       g.appendChild(b);
+      (async () => {
+        const blob = (await db.get(e.photo).catch(() => null)) || (await remotePhoto(e.photo, 512));
+        if (token !== renderGallery.token) return;
+        if (!blob) { b.remove(); return; }
+        const u = URL.createObjectURL(blob); galleryURLs.push(u);
+        b.querySelector('img').src = u;
+      })();
     }
   }
   let viewing = null;
   $('#gallery').addEventListener('click', async ev => {
     const b = ev.target.closest('button'); if (!b) return;
     const e = state.entries.find(x => x.photo === b.dataset.photo);
-    const blob = await db.get(b.dataset.photo);
-    if (!blob) return;
+    const blob = (await db.get(b.dataset.photo).catch(() => null)) || (await remotePhoto(b.dataset.photo, 0));
+    if (!blob) return toast('No pude cargar la foto');
     viewing = { photo: b.dataset.photo, blob, url: URL.createObjectURL(blob) };
     const count = state.entries.filter(x => x.photo === viewing.photo).length;
     $('#viewerImg').src = viewing.url;
@@ -651,10 +897,11 @@
   $('#viewerSave').addEventListener('click', () => viewing && exportPhoto(viewing.blob, `voltio-${viewing.photo}.jpg`));
   $('#viewerDel').addEventListener('click', async () => {
     if (!viewing || !confirm('¿Borrar esta foto? Las latas siguen contadas.')) return;
-    await db.del(viewing.photo);
-    state.entries.forEach(e => { if (e.photo === viewing.photo) e.photo = null; });
+    await db.del(viewing.photo).catch(() => {});
+    const touched = state.entries.filter(e => e.photo === viewing.photo);
+    touched.forEach(e => (e.photo = null));
     thumbURLs.delete(viewing.photo);
-    save(); closeViewer(); renderGallery(); toast('Foto borrada');
+    save(); markEntries(touched); queuePhotoDelete(viewing.photo); closeViewer(); renderGallery(); toast('Foto borrada');
   });
 
   // ------------------------------------------------------------------ AJUSTES
@@ -667,11 +914,77 @@
   bindToggle('#setDetect', 'detect');
   bindToggle('#setHaptics', 'haptics');
   $('#setQuality').addEventListener('change', e => { state.settings.quality = e.target.value; save(); });
-  $('#setMl').addEventListener('change', e => { state.settings.ml = +e.target.value; save(); });
-  $('#setPrice').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v >= 0) { state.settings.price = v; save(); } });
-  $('#setLimit').addEventListener('change', e => { const v = parseInt(e.target.value, 10); if (v > 0) { state.settings.limit = v; save(); } });
+  $('#setMl').addEventListener('change', e => { state.settings.ml = +e.target.value; save(); markSettings(); });
+  $('#setPrice').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v >= 0) { state.settings.price = v; save(); markSettings(); } });
+  $('#setLimit').addEventListener('change', e => { const v = parseInt(e.target.value, 10); if (v > 0) { state.settings.limit = v; save(); markSettings(); } });
+
+  // --- servidor
+  const here = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+  function renderServerStatus() {
+    const st = $('#srvStatus'), badge = $('#srvBadge'), n = outboxCount();
+    if (!hasServer()) {
+      badge.textContent = 'solo en este móvil';
+      st.textContent = srv.url && !srv.token ? 'Falta el token.' : 'Sin servidor: todo se guarda solo en este móvil.';
+    } else {
+      const ok = srv.lastOk && !srv.lastErr;
+      badge.textContent = ok ? '● conectado' : '● sin conexión';
+      const cuando = srv.lastOk ? new Date(srv.lastOk).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca';
+      st.textContent = (ok ? 'Conectado' : `Sin conexión${srv.lastErr ? ' (' + srv.lastErr + ')' : ''}`) +
+        ` · ${n ? n + ' cambio' + (n > 1 ? 's' : '') + ' pendiente' + (n > 1 ? 's' : '') + ' de subir' : 'todo subido'} · última sincronización: ${cuando}`;
+    }
+    $('#srvSyncNow').disabled = !hasServer();
+    $('#srvUpload').disabled = !hasServer();
+    // si la app la sirve el propio servidor, ofrece rellenar la dirección
+    $('#srvUseHere').hidden = !!srv.url || location.protocol !== 'https:';
+  }
+  function readServerFields() {
+    let url = $('#srvUrl').value.trim().replace(/\/+$/, '');
+    if (url && !/^https?:\/\//.test(url)) url = 'https://' + url;
+    const changed = url !== srv.url;
+    srv.url = url; srv.token = $('#srvToken').value.trim();
+    if (changed) { srv.since = 0; srv.lastOk = 0; }  // otro servidor: vuelve a bajar todo
+    saveSrv();
+  }
+  $('#srvUrl').addEventListener('change', () => { readServerFields(); renderServerStatus(); });
+  $('#srvToken').addEventListener('change', () => { readServerFields(); renderServerStatus(); });
+  $('#srvUseHere').addEventListener('click', () => { $('#srvUrl').value = here(); readServerFields(); renderServerStatus(); $('#srvToken').focus(); });
+  $('#srvTest').addEventListener('click', async () => {
+    readServerFields();
+    if (!srv.url) { renderServerStatus(); return toast('Escribe la dirección del servidor'); }
+    $('#srvStatus').textContent = 'Probando…';
+    try {
+      const h = await (await fetch(apiURL('health'), { cache: 'no-store', signal: AbortSignal.timeout(8000) })).json();
+      if (!h.ok || h.app !== 'psst') throw new Error('Esa dirección no es un servidor PSST');
+      if (!srv.token) throw new Error('Falta el token');
+      await api('auth', { timeout: 8000 });
+      srv.lastErr = ''; srv.lastOk = Date.now(); saveSrv();
+      toast(`Conectado · reconocimiento ${h.clip}`);
+      renderServerStatus();
+      if (!srv.since && (state.entries.length || (await db.keys().catch(() => [])).length))
+        toast('Pulsa «Subir mis datos locales» para llevar tu historial al servidor');
+      syncNow();
+    } catch (e) {
+      srv.lastErr = e.name === 'TimeoutError' || e.name === 'AbortError' ? 'Sin respuesta' : (e.message === 'Failed to fetch' ? 'No se puede conectar' : e.message);
+      saveSrv(); renderServerStatus(); toast(srv.lastErr);
+    }
+  });
+  $('#srvSyncNow').addEventListener('click', async () => {
+    $('#srvStatus').textContent = 'Sincronizando…';
+    toast(await syncNow() ? 'Sincronizado' : 'No se pudo sincronizar: ' + srv.lastErr);
+  });
+  $('#srvUpload').addEventListener('click', async () => {
+    if (!hasServer()) return;
+    const n = state.entries.length, f = (await db.keys().catch(() => [])).length;
+    if (!confirm(`¿Subir ${n} lata${n === 1 ? '' : 's'} y ${f} foto${f === 1 ? '' : 's'} al servidor? No se duplica nada aunque lo repitas.`)) return;
+    $('#srvStatus').textContent = 'Subiendo…';
+    toast(await uploadLocal() ? 'Datos subidos al servidor' : 'Quedan pendientes; se subirán al volver la conexión');
+    renderServerStatus();
+  });
 
   async function renderSettings() {
+    $('#srvUrl').value = srv.url;
+    $('#srvToken').value = srv.token;
+    renderServerStatus();
     const s = state.settings;
     $('#setSavePhotos').checked = s.savePhotos;
     $('#setDownload').checked = s.downloadPhotos;
@@ -703,12 +1016,13 @@
   $('#flavorList').addEventListener('change', e => {
     if (e.target.type !== 'color') return;
     const f = flavorById(e.target.closest('li').dataset.id);
-    f.color = e.target.value; save();
+    f.color = e.target.value; save(); markFlavor(f);
   });
   $('#flavorList').addEventListener('click', e => {
     const d = e.target.closest('.fl-del'); if (!d) return;
     if (state.flavors.length <= 1) return toast('Deja al menos un sabor');
     const id = d.closest('li').dataset.id;
+    markFlavor(flavorById(id), true);
     state.flavors = state.flavors.filter(f => f.id !== id); save(); renderFlavorList();
     toast('Sabor quitado (el historial se mantiene)');
   });
@@ -716,15 +1030,18 @@
     e.preventDefault();
     const name = $('#fName').value.trim(); if (!name) return;
     const sug = parseFloat($('#fSug').value) || 0;
-    state.flavors.push({ id: 'f_' + uid(), name, color: $('#fColor').value, caf: parseFloat($('#fCaf').value) || 0, sug, kcal: sug > 0 ? Math.round(sug * 4 + 2) : 2 });
-    save(); renderFlavorList(); $('#fName').value = ''; toast(`${name} añadido`);
+    const nf = { id: 'f_' + uid(), name, color: $('#fColor').value, caf: parseFloat($('#fCaf').value) || 0, sug, kcal: sug > 0 ? Math.round(sug * 4 + 2) : 2 };
+    state.flavors.push(nf);
+    save(); markFlavor(nf); renderFlavorList(); $('#fName').value = ''; toast(`${name} añadido`);
   });
 
   $('#btnClearPhotos').addEventListener('click', async () => {
-    if (!confirm('¿Borrar todas las fotos guardadas? Las latas siguen contadas.')) return;
+    if (!confirm(hasServer() ? '¿Borrar todas las fotos, también las del servidor? Las latas siguen contadas.' : '¿Borrar todas las fotos guardadas? Las latas siguen contadas.')) return;
     await db.clear();
-    state.entries.forEach(e => (e.photo = null));
-    thumbURLs.clear(); save(); renderSettings(); toast('Fotos borradas');
+    const touched = state.entries.filter(e => e.photo);
+    new Set(touched.map(e => e.photo)).forEach(queuePhotoDelete);
+    touched.forEach(e => (e.photo = null));
+    thumbURLs.clear(); save(); markEntries(touched); renderSettings(); toast('Fotos borradas');
   });
   $('#btnExport').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify({ app: 'voltio', v: 1, exported: new Date().toISOString(), ...state }, null, 2)], { type: 'application/json' });
@@ -739,14 +1056,17 @@
       if (!Array.isArray(d.entries)) throw new Error('formato');
       if (!confirm(`Importar ${d.entries.length} latas? Se juntarán con las actuales.`)) return;
       const ids = new Set(state.entries.map(x => x.id));
-      d.entries.forEach(x => { if (!ids.has(x.id)) state.entries.push({ ...x, photo: null }); });
-      if (Array.isArray(d.flavors)) d.flavors.forEach(fl => { if (!flavorById(fl.id)) state.flavors.push(fl); });
-      save(); toast('Copia importada'); renderSettings();
+      const added = [];
+      d.entries.forEach(x => { if (x && x.id && !ids.has(x.id)) { const e = { ...x, photo: null }; state.entries.push(e); added.push(e); } });
+      if (Array.isArray(d.flavors)) d.flavors.forEach(fl => { if (fl && fl.id && !flavorById(fl.id)) { state.flavors.push(fl); markFlavor(fl); } });
+      save(); markEntries(added); toast('Copia importada'); renderSettings();
     } catch { toast('Ese archivo no es una copia válida'); }
     e.target.value = '';
   });
   $('#btnReset').addEventListener('click', async () => {
     if (!confirm('¿Borrar TODO el historial y las fotos? No se puede deshacer.')) return;
+    new Set(state.entries.filter(e => e.photo).map(e => e.photo)).forEach(queuePhotoDelete);
+    state.entries.forEach(markEntryDeleted);
     state.entries = []; save(); await db.clear().catch(() => {}); thumbURLs.clear();
     toast('Historial borrado'); go('count');
   });
@@ -766,6 +1086,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'count') renderCount(); });
 
   renderCount();
+  scheduleSync(800);
 
   // ------------------------------------------------------------------ animación de entrada
   // 1) splash: la lata se llena, aparece el rayo y la palabra VOLTIO

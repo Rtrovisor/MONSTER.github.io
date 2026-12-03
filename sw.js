@@ -1,5 +1,5 @@
 // Service worker: la app funciona sin conexión.
-const CACHE = 'voltio-v2';
+const CACHE = 'voltio-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -13,6 +13,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  // la API nunca se guarda en caché (datos y fotos privados, siempre frescos)
+  if (new URL(req.url).pathname.includes('/api/')) return;
   // red primero para lo nuestro (así ves las actualizaciones), caché si no hay conexión
   e.respondWith(
     fetch(req).then(res => {
