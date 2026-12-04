@@ -285,6 +285,23 @@
     </div>
   </div>
 
+  <!-- Cámara dentro de la app -->
+  <div class="camview" id="camView" hidden>
+    <video id="camVideo" playsinline muted autoplay></video>
+    <div class="cam-frame" aria-hidden="true"><svg viewBox="0 0 100 170"><path d="M26 16 Q27 7 35 7 H65 Q73 7 74 16 L80 26 V146 Q80 162 64 162 H36 Q20 162 20 146 V26 Z"/></svg></div>
+    <div class="cam-top">
+      <button class="cam-btn" id="camClose" aria-label="Cerrar cámara"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="cam-live" id="camLive" aria-live="polite"></div>
+      <button class="cam-btn" id="camTorch" aria-label="Linterna" hidden><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 8-12h-6z"/></svg></button>
+    </div>
+    <div class="cam-bottom">
+      <button class="cam-btn big" id="camGallery" aria-label="Elegir de la galería"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></button>
+      <button class="cam-shutter" id="camShutter" aria-label="Hacer foto"><i></i></button>
+      <span class="cam-btn big ghost" aria-hidden="true"></span>
+    </div>
+    <div class="cam-flash" id="camFlash"></div>
+  </div>
+
   <input type="file" accept="image/*" capture="environment" id="camInput" hidden>
   <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastTxt"></span><button id="toastBtn" hidden>Deshacer</button></div>
 

@@ -634,10 +634,9 @@
   const QUALITY = { low: [720, .7], mid: [1080, .8], high: [1600, .88] };
   let pending = null; // { blob, url, flavorId, suggested, qty }
 
-  $('#btnPhoto').addEventListener('click', () => { $('#camInput').value = ''; $('#camInput').click(); });
-  $('#camInput').addEventListener('change', async e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
+  // Foto (archivo de la cámara del sistema, de la galería o de la cámara de la app) → hoja de confirmar.
+  // live: lo que el reconocimiento en directo ya veía al disparar (se enseña al momento; luego manda la foto buena)
+  async function startPhoto(file, live) {
     try {
       const img = await loadImage(file);
       const [max, q] = QUALITY[state.settings.quality] || QUALITY.mid;
@@ -645,12 +644,92 @@
       const url = URL.createObjectURL(blob);
       pending = { blob, url, flavorId: state.selected, suggested: null, qty: 1, price: +state.settings.price, id: 'p_' + uid(), recognized: false };
       openSheet();
+      if (live) showDetection({ flavor: live.flavor, conf: live.conf, color: liquid(live.flavor.id, live.flavor.color), source: 'servidor' });
       if (state.settings.detect) detectFlavor(img, pending);
     } catch (err) {
       console.error(err);
       toast('No pude leer la foto');
     }
+  }
+  function pickFile(capture) {
+    const inp = $('#camInput');
+    if (capture) inp.setAttribute('capture', 'environment'); else inp.removeAttribute('capture');
+    inp.value = ''; inp.click();
+  }
+  $('#camInput').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) startPhoto(f); });
+
+  // ---------- cámara dentro de la app ----------
+  // Vista previa a pantalla completa; cada ~1 s manda un fotograma pequeño al servidor (nunca dos a la vez).
+  // Sin permiso o sin getUserMedia: la cámara del sistema de siempre.
+  const cam = { stream: null, timer: null, busy: false, live: null, torch: false };
+  async function openCamera() {
+    if (!navigator.mediaDevices?.getUserMedia) return pickFile(true);
+    try {
+      cam.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    } catch (e) {
+      toast(e.name === 'NotAllowedError' ? 'Sin permiso de cámara: uso la del sistema' : 'Cámara no disponible: uso la del sistema');
+      return pickFile(true);
+    }
+    const v = $('#camVideo');
+    v.srcObject = cam.stream;
+    $('#camView').hidden = false;
+    await v.play().catch(() => {});
+    const track = cam.stream.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
+    cam.torch = false; $('#camTorch').classList.remove('on'); $('#camTorch').hidden = !caps.torch;
+    cam.live = null; showLive(null);
+    clearInterval(cam.timer); cam.timer = setInterval(liveTick, 1000);
+    vibrate(6);
+  }
+  function closeCamera() {
+    clearInterval(cam.timer); cam.timer = null;
+    if (cam.stream) cam.stream.getTracks().forEach(t => t.stop());
+    cam.stream = null; $('#camVideo').srcObject = null; $('#camView').hidden = true;
+  }
+  function frameBlob(max, q) {
+    const v = $('#camVideo'), w = v.videoWidth, h = v.videoHeight;
+    if (!w) return Promise.resolve(null);
+    const r = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.round(w * r); c.height = Math.round(h * r);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    return new Promise(res => c.toBlob(res, 'image/jpeg', q));
+  }
+  async function liveTick() {
+    if (cam.busy || !cam.stream || document.hidden || !hasServer() || !state.settings.detect) return;
+    cam.busy = true;
+    try {
+      const b = await frameBlob(448, .72); if (!b || !cam.stream) return;
+      const fd = new FormData(); fd.append('file', b, 'vivo.jpg');
+      const r = await api('recognize', { method: 'POST', body: fd, timeout: 5000 });
+      const f = flavorById(r.results[0]?.flavor);
+      if (cam.stream) { cam.live = f ? { flavor: f, conf: r.confidence } : null; showLive(cam.live); }
+    } catch { /* sin red o lento: sigue intentándolo */ } finally { cam.busy = false; }
+  }
+  function showLive(d) {
+    const el = $('#camLive'), prev = el.dataset.id;
+    $('#camView').classList.toggle('hit', !!d);
+    if (!hasServer() || !state.settings.detect) { el.className = 'cam-live'; el.textContent = 'Encuadra la lata y dispara'; return; }
+    if (!d) { el.className = 'cam-live'; el.innerHTML = '<i class="cam-spin"></i>Buscando la lata…'; el.dataset.id = ''; return; }
+    el.innerHTML = `<span class="dot" style="--c:${esc(liquid(d.flavor.id, d.flavor.color))}"></span>${esc(d.flavor.name)}<small>${esc(d.conf)}</small>`;
+    el.className = 'cam-live hit';
+    if (prev !== d.flavor.id) { el.dataset.id = d.flavor.id; restart(el, 'pop'); vibrate(5); }
+  }
+  $('#btnPhoto').addEventListener('click', openCamera);
+  $('#camClose').addEventListener('click', closeCamera);
+  $('#camGallery').addEventListener('click', () => { closeCamera(); pickFile(false); });
+  $('#camTorch').addEventListener('click', async () => {
+    const track = cam.stream?.getVideoTracks()[0]; if (!track) return;
+    try { cam.torch = !cam.torch; await track.applyConstraints({ advanced: [{ torch: cam.torch }] }); $('#camTorch').classList.toggle('on', cam.torch); }
+    catch { cam.torch = false; toast('La linterna no responde'); }
   });
+  $('#camShutter').addEventListener('click', async () => {
+    const [max, q] = QUALITY[state.settings.quality] || QUALITY.mid;
+    const b = await frameBlob(max, q);
+    if (!b) return toast('La cámara aún no está lista');
+    vibrate(12); restart($('#camFlash'), 'go');
+    const live = cam.live;
+    setTimeout(() => { closeCamera(); startPhoto(b, live); }, 180);
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && cam.stream) closeCamera(); });
 
   // Con servidor: CLIP reconoce la lata. Si falla o tarda más de 4 s, detección por color como siempre.
   async function detectFlavor(img, p) {
