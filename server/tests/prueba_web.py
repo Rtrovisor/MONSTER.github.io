@@ -53,7 +53,7 @@ with sync_playwright() as p:
 
     print("== móvil A, sin servidor (como siempre)")
     ctxA, A = nuevo_movil(b, errores, "A")
-    A.click("#btnAdd"); A.wait_for_timeout(300); A.click("#btnAdd"); A.wait_for_timeout(300)
+    A.click("#btnAdd"); A.wait_for_timeout(300); A.click("#btnAdd"); A.wait_for_timeout(1200)
     check("cuenta en local sin servidor", n_latas(A) == 2, n_latas(A))
     check("no toca el servidor", health()["entries"] == 0)
 
@@ -99,6 +99,7 @@ with sync_playwright() as p:
 
     print("== borrar en B → desaparece en A")
     ir(B, "count")
+    B.click("#can"); B.wait_for_timeout(700)
     B.click("#todayLog li .x"); B.wait_for_timeout(2500)
     check("servidor con 2 latas", health()["entries"] == 2, health()["entries"])
     A.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); A.wait_for_timeout(3000)
@@ -124,7 +125,7 @@ with sync_playwright() as p:
     A.wait_for_selector("#detectBadge:not([hidden])", timeout=15000)
     txt = A.text_content("#detectTxt")
     check("cae a detección por color", "por color" in txt or "No lo tengo claro" in txt, f"{txt} · {time.time()-t:.1f} s")
-    A.click("[data-close].btn-ghost")
+    A.click("#photoSheet [data-close].btn-ghost")
 
     check("sin errores de JavaScript", not errores, errores[:5])
     b.close()

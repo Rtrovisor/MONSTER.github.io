@@ -304,6 +304,11 @@
     save(); markEntries(viejas); markSettings();
     localStorage.setItem('voltio.mig.price2', '1');
   }
+  // Límite recomendado de cafeína: 400 mg (una vez por dispositivo)
+  if (!localStorage.getItem('psst.mig.limit400')) {
+    if (+state.settings.limit !== 400) { state.settings.limit = 400; save(); markSettings(); }
+    localStorage.setItem('psst.mig.limit400', '1');
+  }
   window.addEventListener('online', () => scheduleSync(300));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(300); });
   setInterval(() => { if (!document.hidden) scheduleSync(0); }, 60000);
@@ -326,9 +331,9 @@
     save();
     markEntries(list);
     lastAdded = list;
+    if (current !== 'count') go('count');
     renderCount(true);
-    burst(list[0].color);
-    signature();
+    pourFx(liquid(list[0].flavor, list[0].color));
     toast(list.length > 1 ? `+${list.length} ${list[0].name}` : `+1 ${list[0].name}`, true);
   }
   async function removeEntry(id) {
@@ -357,22 +362,20 @@
   $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.tab); });
   document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g) go(g.dataset.goto, g.dataset.scroll); });
 
-  // ------------------------------------------------------------------ pantalla CONTAR
-
+  // ------------------------------------------------------------------ pantalla CONTAR: el bote
+  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function chipHTML(f, on, tag) {
-    return `<button class="chip${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-id="${esc(f.id)}" style="--c:${esc(f.color)}"><span class="dot"></span>${esc(f.name)}${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
+    return `<button class="chip${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-id="${esc(f.id)}" style="--c:${esc(liquid(f.id, f.color))}"><span class="dot"></span>${esc(f.name)}${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
   }
-
-  function renderChips() {
-    if (!flavorById(state.selected)) state.selected = state.flavors[0]?.id;
-    $('#flavorChips').innerHTML = state.flavors.map(f => chipHTML(f, f.id === state.selected)).join('');
-    const f = flavorById(state.selected);
-    $('#btnAddSub').textContent = f ? f.name : '';
+  // color del «líquido» de cada sabor (el de la lata real suele ser negro o muy oscuro)
+  const LIQ = { original: '#5fe04a', zero: '#56b8ff', 'ultra-white': '#e6edf6', 'ultra-paradise': '#9be05a', 'mango-loco': '#3fc1ec', pipeline: '#ff7d97',
+    'ultra-violet': '#8d6bff', 'ultra-blue': '#4fa8ff', 'ultra-red': '#ff5560', 'ultra-gold': '#ffd166', khaotic: '#ff9a3c' };
+  function liquid(id, color) {
+    if (LIQ[id]) return LIQ[id];
+    try { const [h, s, l] = rgb2hsl(...hex2rgb(color || '#5671ff')); return l < .32 ? `hsl(${h.toFixed(0)} ${Math.max(s * 100, 60).toFixed(0)}% 58%)` : color; }
+    catch { return '#5671ff'; }
   }
-  $('#flavorChips').addEventListener('click', e => {
-    const c = e.target.closest('.chip'); if (!c) return;
-    state.selected = c.dataset.id; save(); renderChips(); vibrate(6);
-  });
+  const isLight = c => { try { return rgb2hsl(...hex2rgb(c))[2] > .78; } catch { return false; } };
 
   function streakDays() {
     const days = new Set(state.entries.map(e => dayKey(e.ts)));
@@ -382,7 +385,6 @@
     while (days.has(dayKey(d))) { n++; d = addDays(d, -1); }
     return n;
   }
-
   const thumbURLs = new Map();
   async function thumbURL(photoId) {
     if (thumbURLs.has(photoId)) return thumbURLs.get(photoId);
@@ -392,57 +394,23 @@
     thumbURLs.set(photoId, u);
     return u;
   }
+  function bestPrevDay(today) {
+    const c = {};
+    for (const e of state.entries) { const k = dayKey(e.ts); if (k !== today) c[k] = (c[k] || 0) + 1; }
+    return Math.max(0, ...Object.values(c));
+  }
+  const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
-  // ---------- la pared: palotes de spray (5 por grupo, el 5.º cruza) ----------
-  const T = { sp: 21, w: 30, gapG: 34, h: 150 };
-  function seeded(n) {  // aleatorio con semilla: cada palote tiene siempre la misma forma
-    let t = (n * 2654435761) >>> 0;
-    return () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  // número grande: entra con muelle, el anterior sale hacia arriba
+  function setNum(v, anim) {
+    const box = $('#numbox'), old = box.querySelector('.num:not(.nout)');
+    const cls = 'num' + (v >= 100 ? ' three' : v >= 10 ? ' two' : '');
+    if (!anim || reducedMotion()) { if (old) { old.className = cls; old.textContent = v; } return; }
+    if (old) { old.removeAttribute('id'); old.classList.add('nout'); setTimeout(() => old.remove(), 300); }
+    const s = document.createElement('span'); s.className = cls + ' nin'; s.id = 'todayCount'; s.textContent = v; box.append(s);
   }
-  function strokeHTML(i, kind, extra) {
-    const R = seeded(i + 1), g = Math.floor(i / 5), k = i % 5, gx = g * (3 * T.sp + T.gapG);
-    const diag = k === 4, cls = `stk ${kind}${diag ? ' diag' : ''}${extra.cls || ''}`;
-    const st = `style="--d:${extra.d || 0}s;--dur:${extra.dur || .42}s;`;
-    let box, path, dots = '';
-    if (!diag) {
-      const x = 15, a = (R() - .5) * 6, b = (R() - .5) * 7, top = 6 + R() * 8, bot = T.h - 4 - R() * 10;
-      box = { l: gx + k * T.sp - 15 + (R() - .5) * 3, w: T.w };
-      path = `M${x + (R() - .5) * 3} ${top} Q${x + a} ${T.h / 2} ${x + b} ${bot}`;
-      for (let j = 0; j < 7; j++) dots += `<circle cx="${(x + (R() - .5) * 26).toFixed(1)}" cy="${(top + R() * (bot - top)).toFixed(1)}" r="${(.6 + R() * 1.3).toFixed(1)}"/>`;
-      box.drip = R() < .55 ? { x: box.l + x + b - 2, y: bot - 2, h: 10 + R() * 28 } : null;
-    } else {
-      const w = 3 * T.sp + 34;
-      box = { l: gx - 17, w };
-      path = `M6 ${T.h * (.74 + R() * .08)} Q${w / 2} ${T.h * (.5 + (R() - .5) * .1)} ${w - 6} ${T.h * (.2 + R() * .08)}`;
-      for (let j = 0; j < 8; j++) dots += `<circle cx="${(R() * w).toFixed(1)}" cy="${(T.h * (.2 + R() * .6)).toFixed(1)}" r="${(.6 + R() * 1.2).toFixed(1)}"/>`;
-    }
-    const filt = kind === 'ghost' ? '' : ' filter="url(#spray)"';
-    return { html: `<div class="${cls}" ${st}left:${box.l.toFixed(1)}px;width:${box.w}px;height:${T.h}px"><div class="stk-in"><svg viewBox="0 0 ${box.w} ${T.h}"><path class="core" d="${path}"${filt}/>${kind === 'ghost' ? '' : `<g class="dots">${dots}</g>`}</svg></div></div>`, box, diag };
-  }
-  // n latas pintadas + huecos de tiza hasta el límite de cafeína. mode: '' | 'new' (pinta la última) | 'intro' (todas en cadena)
-  function drawTally(n, ghosts, mode) {
-    const el = $('#tally');
-    let h = '', drips = '', maxX = 0, firstGhostX = null;
-    for (let i = 0; i < n + ghosts; i++) {
-      const ghost = i >= n, last = i === n - 1;
-      const anim = !ghost && (mode === 'intro' || (mode === 'new' && last));
-      const d = mode === 'intro' ? .25 + i * .11 : 0;
-      const s = strokeHTML(i, ghost ? 'ghost' : 'ink', { cls: (last ? ' last' : '') + (anim ? ' paint' : ''), d, dur: mode === 'intro' ? .28 : .42 });
-      h += s.html;
-      maxX = Math.max(maxX, s.box.l + s.box.w);
-      if (ghost && firstGhostX === null) firstGhostX = s.box.l;
-      if (!ghost && s.box.drip) {
-        const dd = (anim ? d + (mode === 'new' ? .38 : .2) : 0);
-        drips += `<i class="drip${last ? ' last' : ''}${anim ? ' paint' : ''}" style="left:${s.box.drip.x.toFixed(1)}px;top:${s.box.drip.y.toFixed(1)}px;height:${s.box.drip.h.toFixed(0)}px;--d:${dd}s"></i>`;
-      }
-    }
-    if (firstGhostX !== null) h += `<span class="tally-limit" style="left:${firstGhostX + 4}px">hasta el límite</span>`;
-    el.innerHTML = h + drips;
-    el.style.width = maxX + 'px';
-    const avail = el.parentElement.clientWidth - 8;
-    el.style.transform = maxX > avail && avail > 0 ? `scale(${(avail / maxX).toFixed(3)})` : '';
-  }
-  // Firma del +1: neblina, motas, «psst» con siseo y vibración
+
+  // Siseo «psst» sintetizado
   let actx;
   function hiss() {
     if (!state.settings.haptics) return;
@@ -454,113 +422,147 @@
       const src = actx.createBufferSource(); src.buffer = buf;
       const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = .8;
       const g = actx.createGain(), t = actx.currentTime;
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(.2, t + .012);   // p
-      g.gain.linearRampToValueAtTime(.06, t + .05);
-      g.gain.linearRampToValueAtTime(.15, t + .09);   // sss
-      g.gain.setValueAtTime(.15, t + .26);
-      g.gain.linearRampToValueAtTime(0, t + .29);     // t: corte seco
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .012); g.gain.linearRampToValueAtTime(.06, t + .05);
+      g.gain.linearRampToValueAtTime(.15, t + .09); g.gain.setValueAtTime(.15, t + .26); g.gain.linearRampToValueAtTime(0, t + .29);
       src.connect(bp).connect(g).connect(actx.destination); src.start(t); src.stop(t + .34);
     } catch { /* sin audio */ }
   }
-  function signature() {
-    vibrate([8, 30, 6, 16, 40]);
-    hiss();
-    $('#btnAdd').classList.remove('squash'); void $('#btnAdd').offsetWidth; $('#btnAdd').classList.add('squash');
-    const hero = $('#hero'), last = $('#tally .stk.last');
-    if (!last || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const hr = hero.getBoundingClientRect(), r = last.getBoundingClientRect();
-    const x = r.left - hr.left + r.width / 2, y = r.top - hr.top + 10;
-    const mist = document.createElement('i'); mist.className = 'mist';
-    mist.style.left = x + 'px'; mist.style.top = y + 'px'; hero.appendChild(mist);
-    for (let i = 0; i < 9; i++) {
-      const f = document.createElement('i'); f.className = 'fleck';
-      const a = Math.random() * Math.PI * 2, dist = 16 + Math.random() * 26;
-      f.style.left = (x + Math.cos(a) * dist) + 'px'; f.style.top = (y + 20 + Math.random() * r.height * .7) + 'px';
-      f.style.setProperty('--fx', (-Math.cos(a) * 14) + 'px'); f.style.setProperty('--fy', (-Math.sin(a) * 14) + 'px');
-      f.style.setProperty('--d', (Math.random() * .35) + 's'); f.style.width = f.style.height = (2 + Math.random() * 4) + 'px';
-      hero.appendChild(f);
-      setTimeout(() => f.remove(), 2600);   // las motas se quedan un momento y se van con el redibujo
+  // spray de partículas desde (x,y) en cono hacia dir
+  function spray(x, y, colors, count, dir, spread = 1.1, dist = 220) {
+    if (reducedMotion()) return;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('i'), a = dir + (Math.random() - .5) * spread, d = dist * (.35 + Math.random() * .75), big = Math.random() < .18;
+      p.className = 'sp' + (big ? ' mist' : '');
+      p.style.cssText = `left:${x}px;top:${y}px;background:${colors[i % colors.length]};--tx:${Math.cos(a) * d}px;--ty:${Math.sin(a) * d}px;--s:${big ? 2.6 : .35 + Math.random() * 1.1};animation-delay:${Math.random() * 90 | 0}ms`;
+      document.body.append(p); setTimeout(() => p.remove(), 1300);
     }
-    const pop = $('#psstPop');
-    pop.style.left = (x + 10) + 'px'; pop.style.top = (y - 22) + 'px';
-    pop.classList.remove('go'); void pop.offsetWidth; pop.classList.add('go');
-    setTimeout(() => mist.remove(), 800);
   }
-  function bestPrevDay(today) {
-    const c = {};
-    for (const e of state.entries) { const k = dayKey(e.ts); if (k !== today) c[k] = (c[k] || 0) + 1; }
-    return Math.max(0, ...Object.values(c));
+  // la lata del botón sale volando y cae dentro del bote
+  function flyCan(done) {
+    const m = $('#addMini'), can = $('#can');
+    if (reducedMotion() || current !== 'count') return done();
+    const r = m.getBoundingClientRect(), g = can.getBoundingClientRect();
+    const f = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    f.setAttribute('class', 'flyer'); f.setAttribute('viewBox', '0 0 30 48'); f.innerHTML = '<use href="#lata"/>';
+    f.style.left = r.left + 'px'; f.style.top = r.top + 'px'; document.body.append(f);
+    $('#btnAdd').classList.add('empty');
+    const dx = g.left + g.width / 2 - r.left - 16, dy = g.top - r.top - 30;
+    f.animate([
+      { transform: 'translate(0,0) rotate(-12deg) scale(1)' },
+      { transform: `translate(${dx * .5}px,${dy * .55 - 50}px) rotate(70deg) scale(2.3)`, offset: .45 },
+      { transform: `translate(${dx}px,${dy - 30}px) rotate(150deg) scale(1.8)`, offset: .8 },
+      { transform: `translate(${dx}px,${dy + 10}px) rotate(180deg) scale(.9)`, opacity: 0 },
+    ], { duration: 620, easing: 'cubic-bezier(.3,.1,.3,1)' }).onfinish = () => {
+      f.remove(); done(); setTimeout(() => $('#btnAdd').classList.remove('empty'), 150);
+    };
+  }
+  // efecto al caer la lata: chorro, chapoteo, spray, «psst», vibración
+  function pourFx(color) {
+    vibrate([8, 30, 6, 16, 40]); hiss();
+    const can = $('#can');
+    $('#stream').style.background = `linear-gradient(${color},${color})`; restart($('#stream'), 'go');
+    restart($('#surface'), 'splash');
+    if (can.classList.contains('over')) restart(can, 'wob');
+    if (current !== 'count') return;
+    const g = can.getBoundingClientRect(), ac = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim();
+    spray(g.left + g.width / 2, g.top + 10, [color, '#ffffff', ac, color], 40, -Math.PI / 2, 1.5, 200);
+    if (reducedMotion()) return;
+    const p = document.createElement('div'); p.className = 'psst'; p.textContent = 'psst';
+    p.style.left = (g.left + 10) + 'px'; p.style.top = (g.top - 10) + 'px'; document.body.append(p); setTimeout(() => p.remove(), 1000);
   }
 
+  // bubbles y marcas del bote (una vez)
+  for (let i = 0; i < 10; i++) {
+    const b = document.createElement('i'); b.className = 'bub';
+    b.style.cssText = `left:${24 + Math.random() * 110}px;--z:${4 + Math.random() * 8}px;--t:${3 + Math.random() * 4}s;--dl:${-Math.random() * 6}s;--x:${(Math.random() - .5) * 30}px`;
+    $('#bubs').append(b);
+  }
+  WD.forEach((d, i) => { const b = document.createElement('div'); b.className = 'bar'; b.innerHTML = `<i></i>${d}`; $('#wkBars').append(b); });
+
+  // mode: '' | 'new' (cae la última) | 'intro' (caen todas en cadena)
   function renderCount(bump, intro) {
-    const now = new Date();
-    $('#topDate').textContent = now.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
-    const today = dayKey(now);
-    const todays = state.entries.filter(e => dayKey(e.ts) === today).sort((a, b) => b.ts - a.ts);
-    const caf = todays.reduce((s, e) => s + e.caf, 0);
-    const money = todays.reduce((s, e) => s + e.price, 0);
-    const limit = +state.settings.limit || 400;
-    const n = todays.length, over = caf > limit;
+    const now = new Date(), today = dayKey(now);
+    const todays = state.entries.filter(e => dayKey(e.ts) === today).sort((a, b) => a.ts - b.ts);
+    const caf = todays.reduce((s, e) => s + e.caf, 0), money = todays.reduce((s, e) => s + e.price, 0);
+    const limit = +state.settings.limit || 400, n = todays.length, over = caf > limit;
+    if (!flavorById(state.selected)) state.selected = state.flavors[0]?.id;
 
-    const num = $('#todayCount');
-    num.textContent = n; num.dataset.n = n;
-    if (bump) { num.classList.remove('bump'); void num.offsetWidth; num.classList.add('bump'); }
-    const note = $('#heroNote');
-    note.textContent = over ? '¡para el carro!' : n === 0 ? 'pared limpia' : n === 1 ? 'la primera' : `¡van ${n}!`;
-    note.classList.toggle('over', over);
-    if (bump) { note.classList.remove('pop'); void note.offsetWidth; note.classList.add('pop'); }
-
-    // huecos de tiza: latas que caben hasta el límite con el sabor elegido
+    setNum(n, bump);
+    document.body.classList.toggle('isover', over);
+    const last = todays[n - 1];
     const fsel = flavorById(state.selected) || state.flavors[0];
     const perCan = fsel ? Math.max(1, Math.round(fsel.caf * (+state.settings.ml || 500) / 100)) : 160;
-    const ghosts = Math.min(10, Math.max(0, Math.floor((limit - caf) / perCan)));
-    drawTally(n, ghosts, intro ? 'intro' : bump ? 'new' : '');
+    const q = Math.floor((limit - caf) / perCan);
+    $('#todaySub').innerHTML = over ? `<b>${fmt(caf)} mg</b> de ${fmt(limit)} recomendados · te has pasado`
+      : `<b>${fmt(caf)} mg</b> de ${fmt(limit)} recomendados` + (q > 0 ? ` · ${q === 1 ? 'cabe&nbsp;1&nbsp;más' : `caben&nbsp;${q}&nbsp;más`}` : '') + (last ? `<br>última a las ${timeStr(last.ts)}` : '');
+    $('#todayUnit').textContent = n === 1 ? 'lata hoy' : 'latas hoy';
+    $('#addSub').textContent = `la ${n + 1}.ª de hoy`;
+    const st = streakDays(); $('#streakTxt').textContent = `racha ${st} día${st === 1 ? '' : 's'}`;
 
-    $('#cafVal').textContent = `${fmt(caf)} mg`;
-    $('#todaySub').textContent = `de ${fmt(limit)} mg de cafeína`;
-    $('#cafFill').style.setProperty('--f', Math.min(caf / limit, 1).toFixed(3));
-    $('.caf').classList.toggle('over', over);
-    const ln = $('#limitNote');
-    ln.classList.toggle('near', !over);
-    if (over) { ln.hidden = false; ln.textContent = `⚠ ${fmt(caf - limit)} mg por encima de tu límite`; }
-    else if (caf >= limit * 0.8) { ln.hidden = false; ln.textContent = `Te quedan ${fmt(limit - caf)} mg`; }
-    else ln.hidden = true;
+    // el bote: una franja por lata, proporcional a su cafeína; se llena en el límite recomendado
+    const can = $('#can'), glass = can.querySelector('.glass'), H = glass.offsetHeight || 400;
+    document.documentElement.style.setProperty('--hh', (H + 10) + 'px');
+    let cum = 0, bands = '';
+    todays.forEach((e, i) => {
+      const c = liquid(e.flavor, e.color), b = Math.min(cum / limit, 1) * H, h = Math.min((cum + e.caf) / limit, 1) * H - b;
+      cum += e.caf;
+      if (h <= .5) return;
+      const pour = (intro || (bump && i === n - 1)) ? ' pour' : '';
+      bands += `<span class="band${pour}${isLight(c) ? ' light' : ''}" style="bottom:${b.toFixed(1)}px;height:${h.toFixed(1)}px;background:linear-gradient(180deg,${c},color-mix(in srgb,${c} 70%,#000));animation-delay:${intro ? i * 180 + 200 : 0}ms">${h > 22 ? `<span>${timeStr(e.ts)}</span>` : ''}</span>`;
+    });
+    $('#bands').innerHTML = bands;
+    const lv = Math.min(caf / limit, 1), top = last ? liquid(last.flavor, last.color) : '#56b8ff';
+    $('#surface').style.transform = `translateY(${-(lv * H) + 14}px)`;
+    $('#surface').style.opacity = n ? 1 : 0;
+    $('#wp1').setAttribute('fill', top); $('#wp2').setAttribute('fill', top);
+    can.querySelectorAll('.drip').forEach(d => (d.style.background = top));
+    can.classList.toggle('over', over); can.classList.toggle('empty', !n);
+    $('#canEmpty').style.opacity = n ? 0 : 1;
+    $('#extra').textContent = `+${fmt(caf - limit)} mg de más`;
+    $('#ticks').innerHTML = Array.from({ length: Math.max(0, Math.ceil(limit / perCan) - 1) }, (_, i) => `<i style="bottom:${((i + 1) * perCan / limit * H).toFixed(1)}px"></i>`).join('');
+
+    // semana (lunes a domingo)
+    const ws = addDays(startOfDay(now), -wdIdx(now)), ti = wdIdx(now);
+    const wk = WD.map((_, i) => state.entries.filter(e => dayKey(e.ts) === dayKey(addDays(ws, i))).length);
+    const mx = Math.max(4, ...wk);
+    [...$('#wkBars').children].forEach((b, i) => {
+      b.className = 'bar' + (i === ti ? ' today' : i > ti ? ' fut' : '');
+      b.firstChild.style.setProperty('--h', i > ti ? .12 : Math.max(.12, wk[i] / mx));
+    });
+    const wt = wk.reduce((a, b) => a + b, 0); $('#wkTotal').textContent = `${wt} lata${wt === 1 ? '' : 's'}`;
 
     // récord: el momento en que superas tu mejor día
     if (bump) {
       const best = bestPrevDay(today);
       if (best >= 2 && n === best + 1) {
-        const st = $('#stamp'); $('#stampSub').textContent = `antes: ${best}`;
-        st.hidden = false; st.classList.remove('slam'); void st.offsetWidth; st.classList.add('slam');
-        const hero = $('#hero'); hero.classList.remove('shake'); void hero.offsetWidth; hero.classList.add('shake');
+        const r = $('#record'); $('#recordSub').textContent = `antes: ${best}`;
+        r.hidden = false; restart(r, 'go');
         setTimeout(() => vibrate([0, 140, 60, 60]), 260);
-        clearTimeout(st._t); st._t = setTimeout(() => (st.hidden = true), 2700);
+        clearTimeout(r._t); r._t = setTimeout(() => (r.hidden = true), 2600);
       }
     }
+    renderDayLog(todays, money, bump);
+  }
 
-    const weekStart = addDays(startOfDay(now), -wdIdx(now));
-    $('#miniWeek').textContent = state.entries.filter(e => e.ts >= +weekStart).length;
-    $('#miniStreak').textContent = streakDays();
-    $('#miniTotal').textContent = state.entries.length;
-    $('#todayMoney').textContent = n ? eur(money) : '';
-
-    renderChips();
-
-    const ul = $('#todayLog');
-    ul.innerHTML = todays.map((e, i) => `
-      <li data-id="${e.id}"${bump && i === 0 ? ' class="new"' : ''}>
-        <div class="thumb can" style="--c:${esc(e.color)}" data-photo="${e.photo || ''}"></div>
+  // hoja «Hoy»: tocar el bote para ver, cambiar precio o borrar
+  function renderDayLog(todays, money, bump) {
+    const list = todays.slice().reverse();
+    $('#todayMoney').textContent = list.length ? `${list.length} · ${eur(money)}` : '';
+    $('#todayLog').innerHTML = list.map((e, i) => `
+      <li data-id="${e.id}" style="--k:${i}">
+        <div class="thumb lata-th" style="--c:${esc(liquid(e.flavor, e.color))}" data-photo="${e.photo || ''}"></div>
         <div><div class="t">${esc(e.name)}</div><div class="d">${timeStr(e.ts)} · ${e.caf} mg · <button class="price" aria-label="Cambiar precio">${eur(e.price)}</button>${e.photo ? ' · foto' : ''}</div></div>
         <button class="x" aria-label="Borrar">×</button>
       </li>`).join('');
-    $('#todayEmpty').hidden = todays.length > 0;
-    ul.querySelectorAll('[data-photo]').forEach(async el => {
+    $('#todayEmpty').hidden = list.length > 0;
+    $('#todayLog').querySelectorAll('[data-photo]').forEach(async el => {
       const id = el.dataset.photo; if (!id) return;
       const u = await thumbURL(id);
       if (u) { const img = new Image(); img.src = u; img.className = 'thumb'; img.alt = ''; el.replaceWith(img); }
     });
   }
+  $('#can').addEventListener('click', () => { $('#daySheet').hidden = false; vibrate(6); });
+  $('#daySheet').addEventListener('click', e => { if (e.target.closest('[data-close]')) $('#daySheet').hidden = true; });
   $('#todayLog').addEventListener('click', async e => {
     const pb = e.target.closest('.price');
     if (pb) {
@@ -573,7 +575,7 @@
     const li = x.closest('li');
     if (li.classList.contains('tachar')) return;
     li.classList.add('tachar'); vibrate(10);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise(r => setTimeout(r, 620));
+    if (!reducedMotion()) await new Promise(r => setTimeout(r, 520));
     await removeEntry(li.dataset.id);
     renderCount(); toast('Lata borrada');
   });
@@ -581,7 +583,10 @@
   $('#btnAdd').addEventListener('click', () => {
     const f = flavorById(state.selected) || state.flavors[0];
     if (!f) return toast('Añade un sabor en Ajustes');
-    addEntries([makeEntry(f)]);
+    $('#btnAdd').classList.remove('squash'); void $('#btnAdd').offsetWidth; $('#btnAdd').classList.add('squash');
+    vibrate(6);
+    const e = makeEntry(f);
+    flyCan(() => addEntries([e]));
   });
 
   // null si cancela o no es un número válido; acepta coma decimal
@@ -593,20 +598,14 @@
     return v;
   }
 
-  function burst(color) {
-    const b = $('#burst'); b.innerHTML = '';
-    const cols = [color, '#ff2e74', '#141210', '#fff'];
-    for (let i = 0; i < 22; i++) {
-      const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 90;
-      const s = document.createElement('i');
-      s.style.setProperty('--x', `${Math.cos(a) * d}px`);
-      s.style.setProperty('--y', `${Math.sin(a) * d * .8}px`);
-      s.style.setProperty('--c', cols[i % 4]);
-      s.style.setProperty('--s', `${4 + Math.random() * 9}px`);
-      b.appendChild(s);
-    }
-    setTimeout(() => (b.innerHTML = ''), 800);
-  }
+  // tema: oscuro por defecto, claro opcional
+  $('#themeBtn').addEventListener('click', () => {
+    const day = document.documentElement.classList.toggle('day');
+    localStorage.setItem('psst.theme', day ? 'day' : 'night');
+    document.querySelector('meta[name=theme-color]').content = day ? '#f2eee6' : '#060a17';
+    vibrate(6);
+  });
+  if (document.documentElement.classList.contains('day')) document.querySelector('meta[name=theme-color]').content = '#f2eee6';
 
   // ------------------------------------------------------------------ toast + deshacer
   let toastT;
@@ -845,7 +844,8 @@
   $('#rangeSeg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     range = b.dataset.range;
-    $$('#rangeSeg button').forEach(x => x.classList.toggle('on', x === b));
+    $$('#rangeSeg button').forEach((x, i) => { x.classList.toggle('on', x === b); if (x === b) $('#rangeSeg').style.setProperty('--i', i); });
+    vibrate(6);
     renderStats();
   });
 
@@ -885,6 +885,13 @@
       let best = 0; m.forEach(v => (best = Math.max(best, v))); return best;
     })();
 
+    const firstLast = (() => {
+      const m = new Map();
+      list.forEach(e => { const d = new Date(e.ts), k2 = dayKey(d), mins = d.getHours() * 60 + d.getMinutes(); const x = m.get(k2) || [1e9, -1]; m.set(k2, [Math.min(x[0], mins), Math.max(x[1], mins)]); });
+      const v = [...m.values()]; if (!v.length) return null;
+      const avgM = i => Math.round(v.reduce((a, x) => a + x[i], 0) / v.length);
+      return [avgM(0), avgM(1)].map(mm => `${pad(Math.floor(mm / 60))}:${pad(mm % 60)}`);
+    })();
     const k = (l, v, s = '') => `<div class="kpi"><div class="kpi-l">${l}</div><div class="kpi-v">${v}</div>${s ? `<div class="kpi-s">${s}</div>` : ''}</div>`;
     const deltaTxt = delta === null ? 'desde el primer registro' : delta === 0 ? 'igual que el periodo anterior' : `${delta > 0 ? '▲ +' : '▼ '}${delta} vs periodo anterior`;
     $('#kpis').innerHTML =
@@ -894,7 +901,9 @@
       k('Cafeína', `${fmt(caf / 1000, 2)} g`, `${fmt(caf / days)} mg/día de media`) +
       k('Gastado', eur(money), `${eur(money / days * 30)} al mes a este ritmo`) +
       k('Azúcar', `${fmt(sug)} g`, `≈ ${fmt(sug / 4)} terrones`) +
-      k('Calorías', `${fmt(kcal)}`, `${fmt(kcal / days)} kcal/día`);
+      k('Calorías', `${fmt(kcal)}`, `${fmt(kcal / days)} kcal/día`) +
+      (firstLast ? k('Primera del día', firstLast[0], `de media · última ${firstLast[1]}`) : '');
+    countUp($('#kpis'));
 
     // gráfica por día (si hay muchos días, agrupamos por semana)
     let bars, caption;
@@ -937,15 +946,27 @@
 
     // sabores
     const fm = new Map();
-    list.forEach(e => { const x = fm.get(e.flavor) || { name: e.name, color: e.color, v: 0 }; x.v++; fm.set(e.flavor, x); });
+    list.forEach(e => { const x = fm.get(e.flavor) || { name: e.name, color: e.color, lq: liquid(e.flavor, e.color), v: 0 }; x.v++; fm.set(e.flavor, x); });
     const fl = [...fm.values()].sort((a, b) => b.v - a.v);
     $('#flavorCaption').textContent = fl.length ? `${fl.length} sabor${fl.length > 1 ? 'es' : ''}` : '';
     $('#flavorBars').innerHTML = fl.length ? fl.map(f => `
-      <div class="fbar" style="--c:${esc(f.color)}">
+      <div class="fbar" style="--c:${esc(f.lq)};--lq:${esc(f.lq)}">
         <div class="fbar-n"><span class="dot"></span>${esc(f.name)}</div>
         <div class="fbar-v">${f.v} · ${fmt(f.v / n * 100)}%</div>
         <div class="fbar-track"><div class="fbar-fill" style="width:${(f.v / fl[0].v * 100).toFixed(1)}%"></div></div>
       </div>`).join('') : '<p class="empty">Sin datos en este periodo.</p>';
+
+    // registro de horas: cada día, una línea de 24 h con un punto por lata
+    const byDay = new Map();
+    list.slice().sort((a, b) => b.ts - a.ts).forEach(e => { const k2 = dayKey(e.ts); if (!byDay.has(k2)) byDay.set(k2, []); byDay.get(k2).unshift(e); });
+    const shown = [...byDay.entries()].slice(0, 21);
+    $('#logCaption').textContent = byDay.size ? `${byDay.size} día${byDay.size > 1 ? 's' : ''}${byDay.size > shown.length ? ' · últimos ' + shown.length : ''}` : '';
+    $('#hourLog').innerHTML = shown.length ? `<div class="hlog-axis"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>` + shown.map(([key, es], r) => `
+      <div class="hlog-day" style="--k:${r}">
+        <div class="hlog-h"><b>${new Date(key + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</b><span>${es.length} lata${es.length > 1 ? 's' : ''} · ${es.reduce((a, e) => a + e.caf, 0)} mg</span></div>
+        <div class="hlog-track">${es.map((e, j) => { const d = new Date(e.ts); return `<i style="left:${((d.getHours() * 60 + d.getMinutes()) / 14.4).toFixed(2)}%;--c:${esc(liquid(e.flavor, e.color))};--j:${j}"></i>`; }).join('')}</div>
+        <div class="hlog-times">${es.map(e => `<span style="--c:${esc(liquid(e.flavor, e.color))}">${timeStr(e.ts)}</span>`).join('')}</div>
+      </div>`).join('') : '<p class="empty">Sin latas en este periodo.</p>';
 
     // tabla accesible
     const rows = series.slice().reverse().filter(([, v]) => v > 0);
@@ -974,7 +995,7 @@
       const h = Math.max(d.v > 0 ? 3 : 2, ih - (y(d.v) - padT));
       const top = padT + ih - h, r = Math.min(4, bw / 2);
       const path = `M${x},${padT + ih} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${padT + ih} Z`;
-      s += `<path class="bar${d.v === 0 ? ' zero' : d.hl ? ' hl' : ''}" data-i="${i}" d="${path}"/>`;
+      s += `<path class="bar${d.v === 0 ? ' zero' : d.hl ? ' hl' : ''}" data-i="${i}" d="${path}" style="--i:${i}"/>`;
       if (d.label && (i % (opt.showEvery || 1) === 0 || data.length <= 14)) s += `<text class="axis" x="${x + bw / 2}" y="${H - 4}" text-anchor="middle">${esc(d.label)}</text>`;
       s += `<rect class="hit" data-i="${i}" x="${padL + slot * i}" y="0" width="${slot}" height="${H}"/>`;
     });
@@ -1001,6 +1022,23 @@
     const hide = () => { el.classList.remove('hover'); tip.hidden = true; };
     el.onpointermove = show; el.onpointerdown = show; el.onpointerleave = hide;
   }
+  // los números de las tarjetas suben desde 0 (respeta decimales y unidades)
+  function countUp(root) {
+    if (reducedMotion()) return;
+    root.querySelectorAll('.kpi-v').forEach(el => {
+      const m = el.textContent.trim().match(/^(\d[\d.]*(?:,\d+)?)(.*)$/);
+      if (!m || el.textContent.includes(':')) return;
+      const dec = (m[1].split(',')[1] || '').length, end = parseFloat(m[1].replace(/\./g, '').replace(',', '.')), rest = m[2];
+      if (!(end > 0)) return;
+      const t0 = performance.now() + 120, dur = 900;
+      const step = now => {
+        const k = Math.min(1, Math.max(0, (now - t0) / dur)), v = end * (1 - Math.pow(1 - k, 3));
+        el.textContent = v.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + rest;
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
   let rT;
   window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => current === 'stats' && renderStats(), 150); });
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.chart')) $$('.chart').forEach(c => { c.classList.remove('hover'); const t = c.querySelector('.tip'); if (t) t.hidden = true; }); });
@@ -1018,7 +1056,7 @@
     const token = (renderGallery.token = (renderGallery.token || 0) + 1);
     for (const e of withPhoto) {
       const b = document.createElement('button');
-      b.style.setProperty('--c', e.color);
+      b.style.setProperty('--c', liquid(e.flavor, e.color)); b.style.setProperty('--k', Math.min(withPhoto.indexOf(e), 12));
       b.dataset.photo = e.photo;
       b.innerHTML = `<img alt="${esc(e.name)}"><span class="g-dot"></span><span class="g-date">${new Date(e.ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span>`;
       g.appendChild(b);
@@ -1133,7 +1171,13 @@
     renderServerStatus();
   });
 
+  function renderFlavorSelect() {
+    if (!flavorById(state.selected)) state.selected = state.flavors[0]?.id;
+    $('#setFlavor').innerHTML = state.flavors.map(f => `<option value="${esc(f.id)}"${f.id === state.selected ? ' selected' : ''}>${esc(f.name)}</option>`).join('');
+  }
+  $('#setFlavor').addEventListener('change', e => { state.selected = e.target.value; save(); vibrate(6); toast(`El +1 suma ${flavorById(state.selected).name}`); });
   async function renderSettings() {
+    renderFlavorSelect();
     $('#srvUrl').value = srv.url;
     $('#srvToken').value = srv.token;
     renderServerStatus();
@@ -1157,6 +1201,7 @@
   }
 
   function renderFlavorList() {
+    if ($('#setFlavor')) renderFlavorSelect();
     $('#flavorList').innerHTML = state.flavors.map(f => `
       <li data-id="${esc(f.id)}">
         <input type="color" value="${esc(f.color)}" aria-label="Color de ${esc(f.name)}">
@@ -1241,34 +1286,24 @@
   scheduleSync(800);
 
   // ------------------------------------------------------------------ animación de entrada
-  // 1) arranque: PSST se pinta con spray letra a letra, escurren gotas y sale el «psst…»
-  // 2) se va el arranque y la app entra en cascada: el número cuenta y los palotes se pintan en cadena
+  // «psst.» entra letra a letra; luego la app sube en cascada, el número cuenta y las latas caen en el bote
   (function intro() {
     const splash = $('#splash');
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) { splash.remove(); document.body.classList.remove('booting'); return; }
+    if (reducedMotion()) { splash.remove(); document.body.classList.remove('booting'); renderCount(); return; }
     let done = false;
     const reveal = () => {
       if (done) return; done = true;
       splash.classList.add('out');
       document.body.classList.remove('booting');
-      document.body.classList.add('intro');
       renderCount(false, true);
-      const el = $('#todayCount'), end = parseInt(el.textContent, 10) || 0;
-      if (end > 0) {
-        const t0 = performance.now() + 150, dur = 260 + end * 110;
-        el.textContent = el.dataset.n = '0';
-        const step = now => {
-          const k = Math.min(1, Math.max(0, (now - t0) / dur));
-          el.textContent = el.dataset.n = Math.round(end * (1 - Math.pow(1 - k, 3)));
-          if (k < 1) requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      }
-      setTimeout(() => splash.remove(), 650);
-      setTimeout(() => document.body.classList.remove('intro'), 2300);
+      const end = state.entries.filter(e => dayKey(e.ts) === dayKey(new Date())).length;
+      let k = 0;
+      setNum(0, false);
+      const up = () => { if (k < end) { setNum(++k, true); setTimeout(up, 180); } };
+      setTimeout(up, 260);
+      setTimeout(() => splash.remove(), 600);
     };
-    splash.addEventListener('click', reveal);        // tocar para saltar
-    setTimeout(reveal, 1750);
+    splash.addEventListener('click', reveal);
+    setTimeout(reveal, 1300);
   })();
 })();

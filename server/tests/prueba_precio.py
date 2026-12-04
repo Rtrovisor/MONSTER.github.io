@@ -33,6 +33,7 @@ with sync_playwright() as p:
     nueva = max(st["entries"], key=lambda e: e["ts"])
     check("+1 nuevo a 2 €", nueva["price"] == 2, nueva["price"])
     pg.wait_for_timeout(1500)  # que se cierre el aviso
+    pg.click("#can"); pg.wait_for_timeout(700)
     pg.locator(f'#todayLog li[data-id="{nueva["id"]}"] .price').click(); pg.wait_for_timeout(2500)
     st = pg.evaluate("JSON.parse(localStorage.getItem('voltio.v1'))")
     e2 = next(e for e in st["entries"] if e["id"] == nueva["id"])
