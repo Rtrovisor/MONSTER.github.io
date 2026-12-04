@@ -14,13 +14,10 @@ mkdir -p "$out"
 sqlite3 "$DATA/voltio.db" ".backup '$out/voltio.db'"
 sqlite3 "$out/voltio.db" "PRAGMA integrity_check;" | grep -qx ok || { echo "ERROR: la copia no pasa integrity_check" >&2; exit 1; }
 
-# 2) Fotos: enlaces duros contra la copia anterior (las fotos no cambian, así casi no ocupa)
-prev=$(ls -1d "$DEST"/*/ 2>/dev/null | grep -v "/$stamp/$" | tail -1 || true)
-if [ -n "$prev" ] && [ -d "$prev/photos" ]; then
-  rsync -a --delete --link-dest="$(readlink -f "$prev/photos")" "$DATA/photos/" "$out/photos/"
-else
-  rsync -a "$DATA/photos/" "$out/photos/"
-fi
+# 2) Fotos: enlaces duros a las de data/ (las fotos nunca se reescriben, solo se crean o se borran;
+#    así la copia no ocupa casi nada y una foto borrada en la app sigue viva en la copia)
+mkdir -p "$out/photos"
+cp -al "$DATA/photos/." "$out/photos/"
 
 # 3) Borrar copias de más de KEEP_DAYS días
 find "$DEST" -mindepth 1 -maxdepth 1 -type d -name '20*' -mtime +"$KEEP_DAYS" -exec rm -rf {} +
