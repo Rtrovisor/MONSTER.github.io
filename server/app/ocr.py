@@ -16,6 +16,7 @@ from PIL import Image, ImageOps
 log = logging.getLogger("psst.ocr")
 # variantes que el OCR lee mal: «ZER SUGAR», «EROAZU», «ЗАХАР» (cirílico en latín: 3AXAP)…
 ZERO_RE = re.compile(r"Z[E3]R[O0]|Z[E3]R\s*SU|[E3]R[O0]\s*(SUG|AZU)|AZ[UÚ]CAR|ZUCKER|3AXAP")
+ABSOL_RE = re.compile(r"A[B8][S5][O0]L[UV]T")  # «ABSOLUTELY ZERO»: la de la M azul
 TEXTO_RE = re.compile(r"[A-Z]{4,}")
 _ocr = None
 
@@ -51,4 +52,5 @@ if __name__ == "__main__":  # comprobación de la regla sin modelo
                      ("HYIA 3AXAP", "zero"), ("TAURINE+GINSENG MONSTER", "original"), ("", None), ("7 D", None)):
         got = "zero" if ZERO_RE.search(txt) else "original" if TEXTO_RE.search(txt) else None
         assert got == esp, (txt, got, esp)
+    assert ABSOL_RE.search("ABSOLUTELY ZERO") and ABSOL_RE.search("A8SOLUTELY") and not ABSOL_RE.search("ZERO SUGAR")
     print("ok")

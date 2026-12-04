@@ -5,7 +5,8 @@ para la detección por color cuando no hay servidor). `prompts` describe lo que 
 color de fondo, color del logo y textos visibles. Valores nutricionales por 100 ml (versión UE).
 Descripciones y colores de las latas que se venden en España (fichas de Alcampo, Mercadona y Eroski,
 y Open Food Facts solo con productos vendidos en España; revisión del 03-12-2026). La «Zero» es la
-Absolutely Zero (negra con la M azul), no la Zero Sugar verde, que se parece mucho a la Original.
+Absolutely Zero (negra con la M azul). La Zero Sugar (negra con la M verde y franja verde) es otro sabor,
+casi igual que la Original: entre las tres decide el OCR (ver main._desempatar).
 """
 
 DEFAULT_FLAVORS = [
@@ -18,6 +19,11 @@ DEFAULT_FLAVORS = [
         "a black Monster Energy Absolutely Zero can with a light blue claw M logo",
         "a black energy drink can with a sky blue claw M and a light blue band reading absolutely zero",
         "a black Monster can with a blue claw M, Absolutely Zero",
+    ]},
+    {"id": "zero-sugar", "name": "Zero Sugar", "color": "#1c1f1c", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
+        "a black Monster Energy Zero Sugar can with a green claw M logo and a green band reading zero sugar",
+        "a black energy drink can with green claw marks and a bright green stripe, zero sugar",
+        "a black Monster can with a green claw M, Zero Sugar",
     ]},
     {"id": "ultra-white", "name": "Ultra White", "color": "#e9eaec", "caf": 32, "sug": 0, "kcal": 2, "prompts": [
         "a white Monster Energy Ultra can with a silver grey claw M logo",
@@ -68,7 +74,7 @@ DEFAULT_FLAVORS = [
 
 # Latas casi idénticas en foto (solo cambia un texto pequeño). El reconocimiento no da confianza
 # alta entre ellas hasta tener ejemplos tuyos de las dos, y la app te pregunta cuál es.
-TWINS = [("original", "zero")]
+TWINS = [("original", "zero", "zero-sugar")]
 
 COLOR_NAMES = [  # para generar una descripción si un sabor nuevo no trae prompt
     ("black", (25, 25, 25)), ("white", (235, 235, 235)), ("grey", (128, 128, 128)), ("silver", (190, 190, 195)),

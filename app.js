@@ -20,6 +20,7 @@
     { id: 'ultra-gold', name: 'Ultra Gold',    color: '#f0c450', caf: 32, sug: 0,   kcal: 2 },
     { id: 'khaotic', name: 'Khaotic',          color: '#f08a2c', caf: 32, sug: 11,  kcal: 47 },
     { id: 'zero', name: 'Zero',                color: '#16222e', caf: 32, sug: 0,   kcal: 2 },
+    { id: 'zero-sugar', name: 'Zero Sugar',    color: '#1c1f1c', caf: 32, sug: 0,   kcal: 2 },
   ];
   // Colores por defecto de versiones anteriores: si siguen sin tocar, se cambian por los reales.
   // Zero: es la Absolutely Zero española (negra con la M azul); Ultra Gold: la Golden Pineapple (dorado pálido).
@@ -304,6 +305,12 @@
     save(); markEntries(viejas); markSettings();
     localStorage.setItem('voltio.mig.price2', '1');
   }
+  // Sabores por defecto nuevos (Zero Sugar): se añaden una vez; si luego lo quitas, no vuelve
+  if (!localStorage.getItem('psst.mig.zerosugar')) {
+    const nuevo = DEFAULT_FLAVORS.find(f => f.id === 'zero-sugar');
+    if (!flavorById('zero-sugar')) { const f = { ...nuevo, updated_at: Date.now() }; state.flavors.push(f); save(); markFlavor(f); }
+    localStorage.setItem('psst.mig.zerosugar', '1');
+  }
   // Límite recomendado de cafeína: 400 mg (una vez por dispositivo)
   if (!localStorage.getItem('psst.mig.limit400')) {
     if (+state.settings.limit !== 400) { state.settings.limit = 400; save(); markSettings(); }
@@ -368,7 +375,7 @@
     return `<button class="chip${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-id="${esc(f.id)}" style="--c:${esc(liquid(f.id, f.color))}"><span class="dot"></span>${esc(f.name)}${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
   }
   // color del «líquido» de cada sabor (el de la lata real suele ser negro o muy oscuro)
-  const LIQ = { original: '#5fe04a', zero: '#56b8ff', 'ultra-white': '#e6edf6', 'ultra-paradise': '#9be05a', 'mango-loco': '#3fc1ec', pipeline: '#ff7d97',
+  const LIQ = { original: '#5fe04a', zero: '#56b8ff', 'zero-sugar': '#a6ff5c', 'ultra-white': '#e6edf6', 'ultra-paradise': '#9be05a', 'mango-loco': '#3fc1ec', pipeline: '#ff7d97',
     'ultra-violet': '#8d6bff', 'ultra-blue': '#4fa8ff', 'ultra-red': '#ff5560', 'ultra-gold': '#ffd166', khaotic: '#ff9a3c' };
   function liquid(id, color) {
     if (LIQ[id]) return LIQ[id];

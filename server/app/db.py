@@ -89,6 +89,15 @@ def init(default_flavors):
                      json.dumps(f["prompts"], ensure_ascii=False), i, 1, t),
                 )
             c.execute("COMMIT")
+        # Sabores por defecto nuevos en una base ya creada (no revive los borrados: su fila sigue ahí)
+        t = now_ms()
+        for i, f in enumerate(default_flavors):
+            c.execute(
+                "INSERT OR IGNORE INTO flavors(id,name,color,caf,sug,kcal,prompt,pos,updated_at,deleted,srv_at)"
+                " VALUES(?,?,?,?,?,?,?,?,?,0,?)",
+                (f["id"], f["name"], f["color"], f["caf"], f["sug"], f["kcal"],
+                 json.dumps(f["prompts"], ensure_ascii=False), i, t, t),
+            )
         # Las descripciones de CLIP de los sabores por defecto vienen siempre de sabores.py
         # (la app no deja editarlas): así un cambio en el código llega también a una base ya creada.
         for f in default_flavors:

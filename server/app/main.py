@@ -309,33 +309,41 @@ def recognize(file: UploadFile = File(...), photo_id: str = Form(None)):
 
 
 def _desempatar(out, data):
-    """Original/Zero: CLIP no las distingue; el OCR busca «ZERO» en la lata."""
+    """Original / Zero (M azul) / Zero Sugar (M verde): CLIP casi no las distingue; el OCR busca «ZERO».
+
+    Lee ZERO → una de las dos Zero: «ABSOLUTELY» la delata; si no, la que CLIP ve mejor (el color de la M).
+    Lee texto sin ZERO → Original. No lee nada → la que más has contado de ese grupo en 4 semanas."""
     res = out["results"]
-    pair = next((g for g in TWINS if res[0]["flavor"] in g), None)
-    if not pair or not ocr.ready():
+    grupo = next((g for g in TWINS if res[0]["flavor"] in g), None)
+    if not grupo or not ocr.ready():
         return
     ids = [r["flavor"] for r in res]
-    if not all(g in ids for g in pair):
+    cand = [g for g in ids if g in grupo]  # en el orden de CLIP
+    if len(cand) < 2:
         return
     try:
         sabor, txt, ms = ocr.zero_u_original(data)
     except Exception:
         log.exception("OCR falló")
         return
+    if sabor == "zero":
+        zeros = [g for g in cand if g != "original"]
+        sabor = "zero" if ocr.ABSOL_RE.search(txt) or not zeros else zeros[0]
     out["ocr"] = {"flavor": sabor, "text": txt, "ms": ms}
-    if sabor is None:  # no lee nada: la que más has contado de las dos en 4 semanas
+    if sabor is None:
         desde = int(time.time() * 1000) - 28 * 86400 * 1000
-        q = ",".join("?" * len(pair))
+        q = ",".join("?" * len(cand))
         n = dict(db.conn().execute(f"SELECT flavor, COUNT(*) FROM entries WHERE deleted=0 AND ts>=? "
-                                   f"AND flavor IN ({q}) GROUP BY flavor", (desde, *pair)).fetchall())
+                                   f"AND flavor IN ({q}) GROUP BY flavor", (desde, *cand)).fetchall())
         if n:
-            sabor = max(pair, key=lambda g: n.get(g, 0))
+            sabor = max(cand, key=lambda g: n.get(g, 0))
             out["ocr"]["recent"] = n
-    if sabor:
-        otro = next(g for g in pair if g != sabor)
-        a, b = res.pop(ids.index(sabor)), next(r for r in res if r["flavor"] == otro)
-        res.remove(b)
-        res[:0] = [a, b]
+    if sabor in cand:
+        otro = next(g for g in cand if g != sabor)
+        for k, fid in enumerate((sabor, otro)):  # el sabor el 1.º, la gemela más probable el 2.º
+            r = next(x for x in res if x["flavor"] == fid)
+            res.remove(r)
+            res.insert(k, r)
         out["twin"] = otro
         out["confidence"] = "media" if out["ocr"]["flavor"] else "baja"
     out["ms"] += ms
